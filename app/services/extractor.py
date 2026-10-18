@@ -255,8 +255,10 @@ def tag_untagged_articles(app, batch: int = 30) -> int:
                 article.topics.append(overig)
             if matches or overig:
                 tagged += 1
+            # Commit per article: the topics append autoflushes and takes the
+            # SQLite write lock, which must not be held across slow LLM calls.
+            db.session.commit()
 
-        db.session.commit()
         logger.info("Tagged %d/%d untagged articles with existing topics", tagged, len(untagged))
         return tagged
 
