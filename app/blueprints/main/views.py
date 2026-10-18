@@ -440,9 +440,11 @@ def article_detail(article_id, slug):
             sources_by_url=sources_by_url,
         ), 404
     if article.summary is None:
-        from ...services.clustering import search_by_text
+        # Never embed at request time: use the stored embedding (KNN only).
+        # No embedding yet → empty related block.
+        from ...services.clustering import find_similar_articles
         query = (article.title or slug.replace("-", " "))
-        results = search_by_text(query, limit=25)
+        results = find_similar_articles(article, limit=25)
         sources_by_url = _sources_by_url([a for a, _ in results])
         return render_template(
             "main/article_202.html",
