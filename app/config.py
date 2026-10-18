@@ -105,6 +105,12 @@ class Config:
         "EMBEDDING_MODEL", "paraphrase-multilingual-MiniLM-L12-v2"
     )
     EMBEDDING_DIM: int = 384
+    # Remote embedding server (OpenAI-shaped /v1/embeddings, same model, raw
+    # un-normalized vectors). When set, torch/sentence-transformers are never
+    # imported. Key: same file as LLM_BASE_URL (Config._read_llm_key).
+    EMBED_BASE_URL: str = os.environ.get("EMBED_BASE_URL", "")
+    EMBED_REQUEST_TIMEOUT: float = float(os.environ.get("EMBED_REQUEST_TIMEOUT", "5"))
+    EMBED_BATCH_TIMEOUT: float = float(os.environ.get("EMBED_BATCH_TIMEOUT", "120"))
 
     # Story clustering thresholds
     STORY_AUTOMERGE_THRESHOLD: float = float(
