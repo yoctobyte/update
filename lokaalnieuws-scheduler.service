@@ -1,0 +1,16 @@
+[Unit]
+Description=Lokaalnieuws background jobs (APScheduler: fetch, extract, embed, cluster)
+# Web runs migrations in run.sh; start after it so the schema is current.
+After=network.target lokaalnieuws.service
+
+[Service]
+Type=simple
+User=user
+WorkingDirectory=/home/user/lokaalnieuws
+ExecStart=/home/user/lokaalnieuws/.venv/bin/python scheduler.py
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
