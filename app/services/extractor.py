@@ -170,10 +170,17 @@ def extract_all_pending(app) -> None:
     from ..extensions import scheduler
 
     with app.app_context():
+        # Newest first, so today's news is summarised before any backlog.
+        # min() caps future-dated published_at at created_at, so a bogus date
+        # can't pin the head of the queue. Articles that keep failing drop out
+        # after _MAX_ATTEMPTS (skip_extraction), so they can't block it either.
+        effective = db.func.coalesce(
+            db.func.min(Article.published_at, Article.created_at), Article.created_at
+        )
         articles = (
             Article.query
             .filter(Article.summary.is_(None), Article.skip_extraction == False)
-            .order_by(Article.id)
+            .order_by(effective.desc(), Article.id.desc())
             .limit(50).all()
         )
         succeeded = 0
