@@ -14,6 +14,23 @@ def _get_client():
     global _client
     if _client is None:
         from openai import OpenAI
+        if Config.LLM_BASE_URL:
+            # Local server has a single slot: calls queue, so allow long waits,
+            # but always time out so a stuck call can't wedge the pipeline.
+            api_key = Config._read_llm_key()
+            if not api_key:
+                raise RuntimeError(
+                    "LLM_BASE_URL is set but no key found. Set LLM_API_KEY env var "
+                    "or put the key in ~/.config/lokaalnieuws/llm_api_key"
+                )
+            _client = OpenAI(
+                base_url=Config.LLM_BASE_URL,
+                api_key=api_key,
+                timeout=Config.LLM_TIMEOUT,
+                max_retries=0,
+            )
+            logger.info("LLM client: local server at %s", Config.LLM_BASE_URL)
+            return _client
         api_key = Config._read_openai_key()
         if not api_key:
             raise RuntimeError(
@@ -51,6 +68,8 @@ def _is_verbose() -> bool:
 
 def _call(messages: list[dict], model: str, max_tokens: int = 500) -> str | None:
     client = _get_client()
+    if Config.LLM_BASE_URL and Config.LLM_MODEL:
+        model = Config.LLM_MODEL  # DEFAULT and STRONG both go to the local server
     # Sanitize all message content upfront to avoid invalid JSON request bodies
     messages = [
         {**m, "content": _sanitize(m["content"])} if isinstance(m.get("content"), str) else m
@@ -488,6 +507,9 @@ def parse_event_image(image_bytes: bytes, mime_type: str) -> dict | None:
     No local OCR model needed — processing is server-side.
     Returns same structure as parse_event_raw, or None on failure.
     """
+    if Config.LLM_BASE_URL:
+        logger.info("Event image parse skipped: local LLM is text-only")
+        return None
     import base64
     b64 = base64.b64encode(image_bytes).decode()
 

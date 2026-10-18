@@ -82,6 +82,24 @@ class Config:
     OPENAI_MODEL_DEFAULT: str = os.environ.get("OPENAI_MODEL_DEFAULT", "gpt-4o-mini")
     OPENAI_MODEL_STRONG: str = os.environ.get("OPENAI_MODEL_STRONG", "gpt-4o")
 
+    # Local OpenAI-compatible LLM server (e.g. llama-server). Unset = use OpenAI.
+    # When set, ALL text calls go here; vision calls are disabled (text-only model).
+    LLM_BASE_URL: str = os.environ.get("LLM_BASE_URL", "")
+    LLM_MODEL: str = os.environ.get("LLM_MODEL", "")  # optional; llama-server ignores it
+    LLM_TIMEOUT: float = float(os.environ.get("LLM_TIMEOUT", "600"))
+
+    # Key for LLM_BASE_URL — from env, else ~/.config/lokaalnieuws/llm_api_key
+    @classmethod
+    def _read_llm_key(cls) -> str:
+        key = os.environ.get("LLM_API_KEY", "")
+        if not key:
+            try:
+                key_file = Path.home() / ".config" / "lokaalnieuws" / "llm_api_key"
+                key = key_file.read_text().strip()
+            except (OSError, IOError):
+                pass
+        return key
+
     # Embedding
     EMBEDDING_MODEL: str = os.environ.get(
         "EMBEDDING_MODEL", "paraphrase-multilingual-MiniLM-L12-v2"
