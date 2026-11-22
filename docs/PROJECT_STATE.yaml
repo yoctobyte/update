@@ -15,7 +15,7 @@ read_order:
 
 progress:
   summary:
-    - "Unlisted newspaper edition implemented at /frontpage and Dutch rubric paths, with isolated CSS, multi-label Jan sorting and independent geographic filters. 21 application tests pass; deployment record in PROJECT_META.md."
+    - "Unlisted newspaper edition implemented at /frontpage and Dutch rubric paths, with isolated CSS, multi-label Jan sorting and independent geographic filters. 22 application tests pass; live /frontpage with versioned Jan classification; deployment record in PROJECT_META.md."
     - "Wageningen Jan/Qwen writing trial implemented: persisted random cohorts, decorative model markers; nano tasks use Jan. Deployed on main on 2026-11-22; 10 isolated tests passed; deployment details in PROJECT_META.md."
     - "Human-facing operational notes and agent-oriented meta handover docs are in place."
     - "Shared multi-agent entrypoints now exist for OpenAI/Codex, Claude, and Gemini."

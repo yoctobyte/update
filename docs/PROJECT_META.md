@@ -364,3 +364,27 @@ visible until replacement labels validate, then are replaced in one transaction.
 An added test verifies failure preserves old labels and a successful retry
 replaces them without touching summary text or its writing-trial attribution.
 Only the scheduler needs another restart for this backend-only refinement.
+
+
+### Edition deployment and verification (2026-11-22)
+
+- Production main fast-forwarded to the tested edition feature. One web-worker
+  HUP loaded the new blueprint. The scheduler was restarted for the new category
+  job, and again for the semantic classifier refinement; no second web reload
+  was needed for that backend-only change. Legacy home stayed HTTP 200.
+- Before migration: SQLite online backup
+  `data/wageningen/backups/before-edition-20261122-203716.db` (2,811,957,248 bytes).
+  Migration head is now 0025; legacy article rows and topic tables were not rewritten.
+- Initial Jan seed completed 233 of 240 items. All nine rubrics had real content.
+  Version-v2 refresh then replaces the initial labels transactionally with the
+  improved eight-item, subject-first format. The periodic job handles missing
+  items and new summaries automatically under the shared lock.
+- Chromium against the live app: HTTP 200 /frontpage at 1440x1000 and 390x844,
+  no JS page errors, no horizontal document overflow, 24 cards, correct site
+  identity. Clicked Sport and a headline; both retained the new edition shell.
+  Unlisted responses send noindex/nofollow; legacy home uses only main.css and
+  has no /frontpage link. Existing writing-trial symbols remain visible.
+- 22 isolated application tests pass (including version-change failure/retry
+  preservation). Styling is isolated and the frontend engine remains deferred.
+- Source refs and deployed main are backed up via plexus to the private NAS
+  mirror; timer, service and operational instructions are versioned in fleet-notes.

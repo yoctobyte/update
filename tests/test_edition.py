@@ -181,6 +181,8 @@ class Sorting(DatabaseHarness):
         self.assertEqual({c.category for c in article.edition_categories}, {'wetenschap'})
         with patch.object(editorial, 'classify_batch', return_value={1: ['samenleving']}):
             self.assertEqual(editorial.classify_pending(self.app), 1)
+        db.session.refresh(article)
+        db.session.refresh(state)
         self.assertEqual({c.category for c in article.edition_categories}, {'samenleving'})
         self.assertIsNotNone(state.classified_at)
         self.assertEqual(article.summary, '✦ Een kort nieuwsbericht.')
