@@ -316,7 +316,8 @@ Timestamp: 2026-11-22 Europe/Amsterdam
   local `.env`; HUP-reloaded gunicorn workers and started the scheduler.
 - Verified HTTP 200, schema 0024, nano calls on Jan, and independently assigned
   first-batch cohorts (29 Jan / 21 Qwen). New Jan summaries visibly begin `✦`;
-  Qwen writing is also being requested. Counts are naturally random, not balanced
+  Qwen writing completed too: verified HTTP 200 and visible `✧` for article
+  899934, and `✦` for article 899980. Counts are naturally random, not balanced
   quotas. Full homeai live smoke passed Jan -> Qwen -> Jan SSE with correct model IDs.
 - Plexus homeai has 36 passing unit/integration tests; news has 10. Feature tests
   also passed on via in its existing venv before deployment. Operation details,
