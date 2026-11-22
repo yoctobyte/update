@@ -1,6 +1,6 @@
 /* Independent newspaper skin. Shared article-* classes and data-layout-region
    hooks keep content compatible with a future selectable layout engine. */
-.news-edition { --ink: #17222d; --muted: #52616b; --line: #d8dee2; --accent: #a82e2d; --paper: #fff; margin: 0; background: #f3f5f6; color: var(--ink); font: 1rem/1.6 system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+.news-edition { --ink: #17222d; --muted: #52616b; --line: #d8dee2; --accent: #a82e2d; --paper: #fff; margin: 0; overflow-wrap: anywhere; background: #f3f5f6; color: var(--ink); font: 1rem/1.6 system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
 .news-edition *, .news-edition *::before, .news-edition *::after { box-sizing: border-box; }
 .news-edition a { color: inherit; text-decoration: none; text-underline-offset: .18em; }
 .news-edition a:hover { text-decoration: underline; }
@@ -29,8 +29,8 @@
 .news-edition .edition-lead, .news-edition .edition-secondary { border-right: 1px solid var(--line); padding-right: 1.7rem; }
 .news-edition .edition-card { min-width: 0; padding: 1.3rem 0; border-bottom: 1px solid var(--line); }
 .news-edition .edition-card:first-child { padding-top: 0; }
-.news-edition .edition-card-labels { display: flex; gap: .7rem; flex-wrap: wrap; min-height: 1.5rem; margin-bottom: .4rem; }
-.news-edition .edition-kicker { font-size: .875rem; text-transform: uppercase; font-weight: 750; letter-spacing: .07em; color: var(--accent); }
+.news-edition .edition-card-labels { display: flex; gap: .7rem; flex-wrap: wrap; min-height: 0; margin: .75rem 0 0; }
+.news-edition .edition-kicker { font-size: .75rem; text-transform: uppercase; font-weight: 750; letter-spacing: .07em; color: var(--accent); }
 .news-edition .edition-kicker[data-category='oorlog'] { color: #893127; }
 .news-edition .edition-kicker[data-category='geopolitiek'] { color: #3c5377; }
 .news-edition .edition-kicker[data-category='sport'] { color: #287246; }
@@ -115,8 +115,27 @@
   .news-edition .edition-story-summary { font-size: 1.2rem; }
   .news-edition .edition-related { padding: 2rem 0 0; margin-top: 2rem; border-left: 0; border-top: 1px solid var(--line); }
 }
-/* Keep overview cards scannable; the article page always shows the full summary. */
-.news-edition .edition-card:not(.edition-card--lead) .article-snippet { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
-.news-edition .edition-secondary .article-snippet { -webkit-line-clamp: 3; }
 .news-edition .article-footer { overflow-wrap: anywhere; }
 .news-edition .article-footer > span { min-width: 0; max-width: 100%; }
+/* Ordinary summaries are shown in full. Only very long text uses a native
+   disclosure, so expansion works with keyboard and without JavaScript. */
+.news-edition .edition-summary { margin: 0 0 1rem; }
+.news-edition .edition-summary > summary { cursor: pointer; list-style: none; }
+.news-edition .edition-summary > summary::-webkit-details-marker { display: none; }
+.news-edition .edition-summary > summary::marker { content: ''; }
+.news-edition .edition-summary-preview { display: block; }
+.news-edition .edition-summary-toggle { display: inline-block; font-size: .875rem; font-weight: 650; text-decoration: underline; text-underline-offset: .2em; }
+.news-edition .edition-summary-collapse { display: none; }
+.news-edition .edition-summary[open] .edition-summary-preview, .news-edition .edition-summary[open] .edition-summary-expand { display: none; }
+.news-edition .edition-summary[open] .edition-summary-collapse { display: inline; }
+.news-edition .edition-summary-full { margin-top: .65rem; }
+.news-edition .edition-summary > summary:focus-visible { outline: 3px solid #246ab0; outline-offset: 4px; }
+
+.news-edition .edition-kicker[data-category='overig'] { color: var(--muted); }
+.news-edition .edition-kicker--topic { color: #326c69; }
+.news-edition .edition-topic-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1.5rem; }
+.news-edition .edition-topic-card { border-top: 3px solid var(--ink); padding: 1rem 0; min-width: 0; }
+.news-edition .edition-topic-card h2 { font: 700 1.7rem/1.25 Georgia,serif; margin: .4rem 0; }
+.news-edition .edition-topic-card p { margin: .5rem 0; color: var(--muted); font-size: .875rem; }
+.news-edition .edition-topic-card time { color: var(--muted); font-size: .8125rem; }
+@media (max-width:700px) { .news-edition .edition-topic-grid { grid-template-columns: 1fr; gap: .5rem; } }

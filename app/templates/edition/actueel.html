@@ -1,0 +1,13 @@
+{% extends 'edition/base.html' %}
+{% block content %}
+<div class="edition-section-header"><div><p class="edition-eyebrow">Onderwerpen die nu spelen</p><h1>Actueel</h1></div></div>
+{% if current_topics %}
+<div class="edition-topic-grid">{% for topic in current_topics %}
+<article class="edition-topic-card">
+  {% if topic.rising %}<span class="edition-eyebrow">In opkomst</span>{% endif %}
+  <h2><a href="{{ url_for('edition.topic', slug=topic.slug) }}">{{ topic.label }}</a></h2>
+  <p>{{ topic.count }} berichten · {{ topic.sources }} {{ 'bron' if topic.sources == 1 else 'bronnen' }}</p>
+  <time>{{ edition_date(topic.latest) }}</time>
+</article>{% endfor %}</div>
+{% else %}<div class="edition-empty"><h2>Het nieuws krijgt hier een vervolg.</h2><p>Onderwerpen die in meerdere recente berichten terugkomen, vindt u hier bij elkaar.</p></div>{% endif %}
+{% endblock %}

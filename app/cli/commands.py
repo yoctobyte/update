@@ -9,10 +9,11 @@ def register_commands(app: Flask) -> None:
     @app.cli.command("classify-edition")
     @click.option("--limit", default=48, type=click.IntRange(1, 600))
     @click.option("--workers", default=1, type=click.IntRange(1, 3))
-    def classify_edition(limit, workers):
+    @click.option("--article-id", "article_ids", multiple=True, type=int)
+    def classify_edition(limit, workers, article_ids):
         """Classify recent summaries into the independent edition rubrics with Jan."""
         from ..services.editorial import classify_pending
-        click.echo(f"Classified {classify_pending(app, limit=limit, workers=workers)} articles.")
+        click.echo(f"Classified {classify_pending(app, limit=limit, workers=workers, article_ids=article_ids or None)} articles.")
 
     @app.cli.command("init-town")
     @click.argument("town")

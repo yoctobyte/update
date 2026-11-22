@@ -19,7 +19,7 @@ from alembic.operations import Operations
 from app import create_app
 from app.config import Config
 from app.extensions import db
-from app.models import Article, Source, ArticleCategory, EditorialClassification, Topic, Story
+from app.models import Article, Source, ArticleCategory, EditorialClassification, Topic, Story, EditionTopic
 from app.services import editorial, llm
 
 
@@ -134,6 +134,19 @@ class EditionRoutes(DatabaseHarness):
         self.assertNotIn('href="/nieuws/', body)
         self.assertIn('href="/regio"', body)
 
+    def test_normal_summaries_stay_full_and_only_long_text_has_expansion(self):
+        normal = self.article(30, ['cultuur'], title='Gewone samenvatting')
+        normal.summary = 'woord ' * 150 + 'Dit is de laatste zin.'
+        long = self.article(31, ['cultuur'], title='Lange samenvatting')
+        long.summary = 'lang ' * 300 + 'Ook deze slotzin blijft beschikbaar.'
+        db.session.commit()
+        body = self.client.get('/cultuur').get_data(as_text=True)
+        self.assertIn(normal.summary, body)
+        self.assertIn(long.summary, body)
+        self.assertEqual(body.count('<details class="edition-summary">'), 1)
+        self.assertIn('Lees volledige samenvatting', body)
+        self.assertIn('Inklappen', body)
+
     def test_invalid_filters_and_write_methods_do_not_mutate(self):
         for path in ('/sport?gebied=unknown', '/sport?pagina=abc'):
             self.assertEqual(self.client.get(path).status_code, 400)
@@ -155,7 +168,7 @@ class Sorting(DatabaseHarness):
         raw = '{"1":{"onderwerp":"woningbouwbeleid","rubrieken":["politiek","economie"]},"2":{"onderwerp":"test","rubrieken":["fake"]},"3":{"onderwerp":"test","rubrieken":[]},"999":{"onderwerp":"sport","rubrieken":["sport"]}}'
         with patch.object(llm, '_call', return_value=raw) as call:
             result = editorial.classify_batch([dict(id=i, title='Kop', summary='Tekst') for i in (900001, 900002, 900003)])
-        self.assertEqual(result, {900001: ['politiek', 'economie']})
+        self.assertEqual(result, {900001: {'categories': ['politiek', 'economie'], 'topics': []}, 900003: {'categories': ['overig'], 'topics': []}})
         self.assertEqual(call.call_args.kwargs['task'], 'categorization')
 
     def test_classifier_accepts_separate_war_and_geopolitics_labels(self):
@@ -164,24 +177,24 @@ class Sorting(DatabaseHarness):
                           '3': {'onderwerp': 'vredesonderhandelingen', 'rubrieken': ['oorlog', 'geopolitiek']}})
         with patch.object(llm, '_call', return_value=raw):
             result = editorial.classify_batch([dict(id=i, title='Kop', summary='Tekst') for i in (20, 21, 22)])
-        self.assertEqual(result, {20: ['oorlog'], 21: ['geopolitiek'], 22: ['oorlog', 'geopolitiek']})
+        self.assertEqual(result, {20: {'categories':['oorlog'], 'topics':[]}, 21: {'categories':['geopolitiek'], 'topics':[]}, 22: {'categories':['oorlog','geopolitiek'], 'topics':[]}})
 
     def test_sorting_still_uses_jan_with_writing_trial_disabled(self):
         client = Mock()
         client.chat.completions.create.return_value = SimpleNamespace(model='jan', choices=[SimpleNamespace(message=SimpleNamespace(content='{"1":{"onderwerp":"onderzoek","rubrieken":["wetenschap"]}}'))])
         with patch.object(Config, 'LLM_AB_ENABLED', False), patch.object(Config, 'LLM_MODEL', 'qwen'), patch.object(llm, '_get_client', return_value=client):
-            self.assertEqual(editorial.classify_batch([dict(id=1, title='Kop', summary='Tekst')]), {1: ['wetenschap']})
+            self.assertEqual(editorial.classify_batch([dict(id=1, title='Kop', summary='Tekst')]), {1: {'categories': ['wetenschap'], 'topics': []}})
         self.assertEqual(client.chat.completions.create.call_args.kwargs['model'], 'jan')
 
     def test_attempts_committed_before_llm_and_results_do_not_touch_legacy(self):
         article = self.article(1)
         path = Config.DATA_ROOT / Config.TOWN / 'database.db'
-        def classify(items):
+        def classify(items, known_topics=()):
             with sqlite3.connect(path, timeout=.2) as conn:
                 self.assertEqual(conn.execute('SELECT attempts FROM editorial_classifications WHERE article_id=1').fetchone()[0], 1)
                 # No writer lock spans the model call.
                 conn.execute('UPDATE editorial_classifications SET attempts=attempts WHERE article_id=1')
-            return {1: ['politiek', 'economie']}
+            return {1: {'categories': ['politiek', 'economie'], 'topics': ['Klimaattop']}}
         with patch.object(editorial, 'classify_batch', side_effect=classify):
             self.assertEqual(editorial.classify_pending(self.app), 1)
         db.session.refresh(article)
@@ -204,7 +217,7 @@ class Sorting(DatabaseHarness):
         self.assertEqual(state.attempts, 1)
         self.assertEqual(state.model, editorial.CLASSIFIER_VERSION)
         self.assertEqual({c.category for c in article.edition_categories}, {'wetenschap'})
-        with patch.object(editorial, 'classify_batch', return_value={1: ['samenleving']}):
+        with patch.object(editorial, 'classify_batch', return_value={1: {'categories': ['samenleving'], 'topics': []}}):
             self.assertEqual(editorial.classify_pending(self.app), 1)
         db.session.refresh(article)
         db.session.refresh(state)
@@ -245,3 +258,89 @@ class Migration(unittest.TestCase):
             with Operations.context(MigrationContext.configure(conn)):
                 migration.downgrade()
             self.assertEqual(inspect(conn).get_table_names(), ['articles'])
+
+
+class Topics(DatabaseHarness):
+    def test_overig_only_for_true_empty_and_never_alongside_a_real_category(self):
+        raw = json.dumps({'1': {'onderwerp':'geen rubriek','rubrieken':[]},
+                          '2': {'onderwerp':'politiek','rubrieken':['overig','politiek']},
+                          '3': {'onderwerp':'onjuist','rubrieken':['not-a-category']}})
+        with patch.object(llm,'_call',return_value=raw):
+            result=editorial.classify_batch([dict(id=i,title='Kop',summary='Tekst') for i in (1,2,3)])
+        self.assertEqual(result[1]['categories'],['overig'])
+        self.assertEqual(result[2]['categories'],['politiek'])
+        self.assertNotIn(3,result)
+
+    def test_topic_normalization_reuses_summit_aliases_and_rejects_generic_or_unsafe(self):
+        self.assertEqual(editorial.normalize_topic('COP31'),'Klimaattop')
+        self.assertEqual(editorial.normalize_topic('Klimaatconferentie'),'Klimaattop')
+        for invalid in ('politiek','actueel','overig','<script>','https://bad.test',123):
+            self.assertIsNone(editorial.normalize_topic(invalid))
+        raw=json.dumps({'1':{'onderwerp':'klimaattop','rubrieken':['geopolitiek'], 'actueel':['COP31','Klimaattop']}})
+        with patch.object(llm,'_call',return_value=raw):
+            result=editorial.classify_batch([dict(id=1,title='COP31',summary='Onderhandelingen')])
+        self.assertEqual(result[1]['topics'],['Klimaattop'])
+
+    def test_targeted_persistence_keeps_legacy_topics_and_writing_attribution(self):
+        a=self.article(1,['politiek']);other=self.article(2,['sport'])
+        answer={1:{'categories':['geopolitiek'],'topics':['Klimaattop']}}
+        with patch.object(editorial,'classify_batch',return_value=answer):
+            self.assertEqual(editorial.classify_pending(self.app,article_ids=[1]),1)
+        db.session.refresh(a);db.session.refresh(other)
+        self.assertEqual([t.label for t in a.edition_topics],['Klimaattop'])
+        self.assertFalse(other.edition_topics)
+        self.assertIsNone(db.session.get(EditorialClassification,2))
+        self.assertEqual(a.summary_model,'jan')
+        self.assertEqual(Topic.query.count(),0)
+
+    def test_activity_needs_independent_coverage_deduplicates_urls_and_expires(self):
+        topic=EditionTopic(label='Klimaattop',slug='klimaattop');db.session.add(topic)
+        a=self.article(1,['geopolitiek'],url='https://one.test/bericht')
+        b=self.article(2,['geopolitiek'],url='https://one.test/bericht?utm_source=feed')
+        a.edition_topics=[topic];b.edition_topics=[topic];db.session.commit()
+        self.assertEqual(editorial.active_topics(),[])
+        c=self.article(3,['geopolitiek'],url='https://two.test/nieuws')
+        c.edition_topics=[topic];db.session.commit()
+        active=editorial.active_topics()
+        self.assertEqual([(t['count'],t['sources']) for t in active],[(2,2)])
+        response=self.client.get('/actueel')
+        self.assertEqual(response.status_code,200)
+        self.assertIn('Klimaattop',response.get_data(as_text=True))
+        for article in (a,b,c):
+            article.published_at=article.created_at=datetime.now(timezone.utc).replace(tzinfo=None)-timedelta(days=8)
+        db.session.commit()
+        self.assertEqual(editorial.active_topics(),[])
+        self.assertEqual(EditionTopic.query.count(),1)
+
+    def test_topic_routes_and_footer_order_preserve_full_summary(self):
+        a=self.article(1,['politiek','economie'])
+        a.edition_topics=[EditionTopic(label='Klimaattop',slug='klimaattop')]
+        db.session.commit()
+        response=self.client.get('/actueel/klimaattop')
+        body=response.get_data(as_text=True)
+        self.assertEqual(response.status_code,200)
+        self.assertIn('Klimaattop',body)
+        self.assertIn(a.summary,body)
+        self.assertLess(body.index('article-title'),body.index('edition-card-labels'))
+        self.assertLess(body.index('article-footer'),body.index('edition-card-labels'))
+        self.assertIn('data-topic="klimaattop"',body)
+        self.assertEqual(self.client.get('/actueel/missing').status_code,404)
+        self.assertEqual(self.client.get('/overig').status_code,200)
+        legacy=self.client.get('/').get_data(as_text=True)
+        self.assertNotIn('href="/actueel',legacy)
+
+
+class TopicMigration(unittest.TestCase):
+    def test_topic_tables_are_additive_and_downgrade_preserves_articles(self):
+        path=Path(__file__).resolve().parents[1]/'migrations/versions/0026_edition_topics.py'
+        spec=importlib.util.spec_from_file_location('topic_migration',path)
+        migration=importlib.util.module_from_spec(spec);spec.loader.exec_module(migration)
+        engine=create_engine('sqlite://')
+        with engine.begin() as conn:
+            conn.execute(text('CREATE TABLE articles (id INTEGER PRIMARY KEY, summary TEXT)'))
+            conn.execute(text("INSERT INTO articles VALUES(1,'Oorspronkelijk')"))
+            with Operations.context(MigrationContext.configure(conn)):migration.upgrade()
+            self.assertIn('edition_topics',inspect(conn).get_table_names())
+            self.assertEqual(conn.execute(text('SELECT summary FROM articles')).scalar(),'Oorspronkelijk')
+            with Operations.context(MigrationContext.configure(conn)):migration.downgrade()
+            self.assertEqual(inspect(conn).get_table_names(),['articles'])

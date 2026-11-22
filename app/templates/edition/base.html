@@ -19,6 +19,7 @@
     </header>
     <nav class="edition-nav" aria-label="Nieuwsrubrieken">
       <a href="{{ section_url(gebied=active_area) }}" {% if active_section == 'frontpage' %}aria-current="page"{% endif %}>Voorpagina</a>
+      {% if edition_topics_enabled|default(false) %}<a href="{{ url_for('edition.actueel') }}" {% if active_section == 'actueel' %}aria-current="page"{% endif %}>Actueel</a>{% endif %}
       {% for slug, name, description in rubrics %}
       <a href="{{ section_url(slug, gebied=active_area) }}" {% if active_section == slug %}aria-current="page"{% endif %}>{{ name }}</a>
       {% endfor %}

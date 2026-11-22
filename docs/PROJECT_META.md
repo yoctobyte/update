@@ -416,3 +416,29 @@ measured 75px saved on desktop and 65px on phones; a small tablet source-metadat
 overflow was caught and corrected with scoped wrapping. Existing site CSS is
 untouched. 24 application tests pass, including independent/overlapping feeds
 and accepting both new labels. No schema migration or summary rewrite needed.
+
+
+The user additionally rejected CSS ellipses that hide only a sentence and asked
+for click-to-expand whenever text is shortened. Removed the card line clamps.
+Normal summaries are now complete; only >240-word summaries fold, with a native
+keyboard-accessible disclosure, 120-word preview and explicit expand/collapse
+labels. No layout JS or backend schema change; template/CSS hot reload suffices.
+Added a render test covering normal full text and the full content/controls of
+long text. Compact-header wrapping now also passes 768px without overflow.
+
+## Overig, footer labels and current topics — 2026-11-22
+
+Valid empty rubric selections become Overig; substantive labels exclude it and
+failed responses remain retryable. All labels now sit below each card/article
+at 12px with existing font/colors. Jan extracts current topics in the same sorting
+call, reusing known names; COP variants normalize to Klimaattop. Version v4 refreshes
+recent assignments in bounded batches. Migration 0026 adds only topic/association
+tables. The old site, legacy topics and Jan/Qwen writing split remain unchanged.
+
+/actueel lists recurring themes over seven days: two distinct URLs from two
+publisher hosts, or three URLs from one host. Tracking variants deduplicate.
+The rising indicator compares 48-hour activity with the previous five days.
+Quiet themes expire from the directory but keep their addressable feed.
+31 isolated tests pass, including migrations, fallback validation, normalization,
+persistence, recurrence/expiry and routes. Chromium at 1440, 768, 390 and 320px
+verified footer placement, 12px labels, no overflow and native expand/collapse.

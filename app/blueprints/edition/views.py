@@ -7,8 +7,8 @@ from flask import abort, render_template, request, url_for, current_app
 from sqlalchemy.orm import joinedload, selectinload
 
 from . import bp
-from ...models import Article
-from ...services.editorial import RUBRICS, RUBRIC_NAMES, AREAS, recent_articles, balanced_frontpage
+from ...models import Article, EditionTopic
+from ...services.editorial import RUBRICS, RUBRIC_NAMES, AREAS, recent_articles, balanced_frontpage, active_topics
 from ..main.views import slugify
 
 MONTHS = ('januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december')
@@ -34,10 +34,19 @@ def article_url(article):
     return url_for('edition.article', article_id=article.id, slug=slugify(article.title))
 
 
+def topic_url(topic, **kwargs):
+    return url_for('edition.topic', slug=topic.slug, **kwargs)
+
+
+def listing_url(**kwargs):
+    return url_for(request.endpoint, **(request.view_args or {}), **kwargs)
+
+
 @bp.context_processor
 def edition_context():
     return dict(rubrics=RUBRICS, rubric_names=RUBRIC_NAMES, area_options=AREAS,
                 section_url=section_url, edition_article_url=article_url, edition_date=edition_date,
+                topic_url=topic_url, listing_url=listing_url, edition_topics_enabled=True,
                 edition_today=edition_date(datetime.now(timezone.utc), full=True),
                 edition_css_version=Path(current_app.static_folder, "css/edition.css").stat().st_mtime_ns)
 
@@ -87,9 +96,33 @@ for _slug, _label, _description in RUBRICS:
     bp.add_url_rule('/' + _slug, endpoint=_slug, view_func=_rubric_view(_slug))
 
 
+@bp.route('/actueel')
+def actueel():
+    return render_template('edition/actueel.html', active_section='actueel', active_area='alles',
+                           section_title='Actueel', current_topics=active_topics())
+
+
+@bp.route('/actueel/<slug>')
+def topic(slug):
+    topic = EditionTopic.query.filter_by(slug=slug).first_or_404()
+    area = request.args.get('gebied', 'alles')
+    if area not in AREAS:
+        abort(400)
+    try:
+        page = int(request.args.get('pagina', 1))
+    except ValueError:
+        abort(400)
+    if not 1 <= page <= 15:
+        abort(404)
+    articles = recent_articles(topic=topic, area=area)
+    return render_template('edition/section.html', active_section='actueel', section_title=topic.label,
+        active_area=area, page_items=articles[(page-1)*24:page*24], latest=articles[:8], bands=[],
+        page=page, has_next=len(articles)>page*24)
+
+
 @bp.route('/frontpage/nieuws/<int:article_id>/<slug>')
 def article(article_id, slug):
-    article = (Article.query.options(joinedload(Article.source), selectinload(Article.edition_categories))
+    article = (Article.query.options(joinedload(Article.source), selectinload(Article.edition_categories), selectinload(Article.edition_topics))
                .filter(Article.id == article_id, Article.summary.isnot(None)).first_or_404())
     # Source links and every internal story link retain the new edition shell.
     categories = [c.category for c in article.edition_categories]

@@ -1,0 +1,6 @@
+{% if article.edition_categories or article.edition_topics|default([]) %}
+<div class="edition-card-labels" aria-label="Rubrieken en actuele onderwerpen">
+  {% for tag in article.edition_categories %}<a class="edition-kicker" data-category="{{ tag.category }}" href="{{ section_url(tag.category, gebied=active_area) }}">{{ rubric_names[tag.category] }}</a>{% endfor %}
+  {% for tag in article.edition_topics|default([]) %}<a class="edition-kicker edition-kicker--topic" data-topic="{{ tag.slug }}" href="{{ topic_url(tag, gebied=active_area) }}">{{ tag.label }}</a>{% endfor %}
+</div>
+{% endif %}

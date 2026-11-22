@@ -33,6 +33,7 @@ class Article(db.Model):
     )
 
     source = db.relationship("Source", back_populates="articles")
+    edition_topics = db.relationship('EditionTopic', secondary='article_edition_topics', back_populates='articles')
     edition_categories = db.relationship('ArticleCategory', back_populates='article', cascade='all, delete-orphan')
     topics = db.relationship("Topic", secondary=article_topics, back_populates="articles")
     stories = db.relationship("Story", secondary=article_stories, back_populates="articles")

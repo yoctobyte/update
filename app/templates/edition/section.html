@@ -15,7 +15,7 @@
     {% if bands %}<div class="edition-rubric-grid">{% for slug, name, articles in bands %}<section class="edition-rubric" data-category="{{ slug }}"><h2><a href="{{ section_url(slug, gebied=active_area) }}">{{ name }}</a></h2>{% for article in articles %}<article><a href="{{ edition_article_url(article) }}">{{ article.title }}</a><span>{{ article.source.name }}</span></article>{% endfor %}</section>{% endfor %}</div>{% endif %}
     {% else %}
     <div class="edition-card-grid edition-category-feed" data-layout-region="feed">{% for article in page_items %}{% set lead = false %}{% include 'edition/_card.html' %}{% endfor %}</div>
-    {% if page > 1 or has_next %}<nav class="edition-pagination" aria-label="Pagina's">{% if page > 1 %}<a href="{{ section_url(active_section, gebied=active_area, pagina=page-1) }}">Nieuwere berichten</a>{% endif %}<span>Pagina {{ page }}</span>{% if has_next %}<a href="{{ section_url(active_section, gebied=active_area, pagina=page+1) }}">Oudere berichten</a>{% endif %}</nav>{% endif %}
+    {% if page > 1 or has_next %}<nav class="edition-pagination" aria-label="Pagina's">{% if page > 1 %}<a href="{{ listing_url(gebied=active_area, pagina=page-1) }}">Nieuwere berichten</a>{% endif %}<span>Pagina {{ page }}</span>{% if has_next %}<a href="{{ listing_url(gebied=active_area, pagina=page+1) }}">Oudere berichten</a>{% endif %}</nav>{% endif %}
     {% endif %}
-  {% else %}<div class="edition-empty"><h2>Even een rustige bladzijde.</h2><p>Er zijn nog geen recente berichten in deze rubriek voor het gekozen gebied.</p><a href="{{ section_url(active_section) }}">Bekijk alle gebieden</a></div>{% endif %}
+  {% else %}<div class="edition-empty"><h2>Even een rustige bladzijde.</h2><p>Er zijn nog geen recente berichten in deze rubriek voor het gekozen gebied.</p><a href="{{ listing_url() }}">Bekijk alle gebieden</a></div>{% endif %}
 {% endblock %}

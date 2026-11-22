@@ -350,3 +350,27 @@ previous labels until a valid atomic replacement is ready.
 The masthead overlaps the dateline divider and uses tighter spacing. CSS-only
 iterations still require no web reload. Date text and navigation remain clear;
 source metadata wraps rather than overflowing a narrow card.
+
+
+Summary reading: ordinary summaries are always displayed in full; no CSS line
+clamping or automatic ellipses. Only summaries over 240 words get a native
+`details` disclosure with a 120-word preview and explicit expand/collapse labels.
+Thus hiding only a final sentence is avoided. Full text stays available inline,
+keyboard accessible and functional without JavaScript. The full article page
+always shows the entire summary.
+
+Rubrics and current topics are separate dimensions (classifier jan:edition-v4).
+A valid empty rubric selection becomes Overig; model errors remain retryable.
+Overig is removed if a substantive rubric is selected. All labels sit below the
+summary/source metadata at 12px (previously 14px), retaining colors and typeface.
+
+Migration 0026 adds only edition_topics and its article association. Jan extracts
+up to two current-topic labels in the same sorting call, with known names supplied
+for reuse. COP/klimaatconferentie variants normalize to Klimaattop. The unlisted
+/actueel directory shows topics with two distinct URLs from two publisher hosts,
+or three distinct URLs from one publisher, within seven days. Tracking URLs are
+deduplicated. A rising indicator compares 48 hours with the prior five days.
+Quiet topics disappear from the directory automatically; /actueel/<slug> remains
+addressable with the usual 14-day feed. This is a first recurring-topic detector.
+Legacy topics, summary text and writing-model choices remain unchanged.
+Targeted bootstrap: classify-edition --article-id ID (repeatable).
