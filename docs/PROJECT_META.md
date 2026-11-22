@@ -301,3 +301,23 @@ Timestamp: 2026-11-22 Europe/Amsterdam
 - Local implementation checkout: `/data/projects/lokaalnieuws-ab` on plexus,
   feature/jan-qwen-ab; isolated tests: `~/lokaalnieuws-ab-test` on via.
 - Operations / marker legend / rollback: NOTES.md, Wageningen writing trial.
+
+
+### Deployment completed (2026-11-22, 19:40 Europe/Amsterdam)
+
+- Promoted the exact tested feature tree to main with a normal merge preserving
+  the previous main history and the already-running dev baseline; confirmed
+  that the merge tree matched the tested feature tree. Production checkout is
+  now main. No public/upstream push was made.
+- Paused the scheduler; web stayed up. SQLite online backup:
+  `data/wageningen/backups/before-jan-ab-20261122-193900.db` (2,811,424,768 bytes).
+  The original local `.env` was backed up beside it with private permissions.
+- Applied migration 0024; enabled `LLM_AB_ENABLED=1`, `LLM_NANO_MODEL=jan` in the
+  local `.env`; HUP-reloaded gunicorn workers and started the scheduler.
+- Verified HTTP 200, schema 0024, nano calls on Jan, and independently assigned
+  first-batch cohorts (29 Jan / 21 Qwen). New Jan summaries visibly begin `✦`;
+  Qwen writing is also being requested. Counts are naturally random, not balanced
+  quotas. Full homeai live smoke passed Jan -> Qwen -> Jan SSE with correct model IDs.
+- Plexus homeai has 36 passing unit/integration tests; news has 10. Feature tests
+  also passed on via in its existing venv before deployment. Operation details,
+  marker legend and disable instructions are in NOTES.md.

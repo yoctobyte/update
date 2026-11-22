@@ -15,7 +15,7 @@ read_order:
 
 progress:
   summary:
-    - "Wageningen Jan/Qwen writing trial implemented: persisted random cohorts, decorative model markers; nano tasks use Jan. Tested in an isolated checkout; deployment details in PROJECT_META.md."
+    - "Wageningen Jan/Qwen writing trial implemented: persisted random cohorts, decorative model markers; nano tasks use Jan. Deployed on main on 2026-11-22; 10 isolated tests passed; deployment details in PROJECT_META.md."
     - "Human-facing operational notes and agent-oriented meta handover docs are in place."
     - "Shared multi-agent entrypoints now exist for OpenAI/Codex, Claude, and Gemini."
     - "Story/verhaal cards are integrated into overview pages and detail flows."
