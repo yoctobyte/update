@@ -316,7 +316,8 @@ The `classify_edition` scheduler job runs every two minutes (48 recent summaries
 per cycle, last 14 days). To seed a larger recent window deliberately:
 
 ```sh
-TOWN=wageningen SCHEDULER=off .venv/bin/flask classify-edition --limit 240 --workers 3
+TOWN=wageningen SCHEDULER=off LLM_BASE_URL=http://127.0.0.1:8095/v1 \
+  .venv/bin/flask classify-edition --limit 240 --workers 3
 ```
 
 The CSS lives in `app/static/css/edition.css`, scoped to `.news-edition`.
@@ -374,3 +375,8 @@ Quiet topics disappear from the directory automatically; /actueel/<slug> remains
 addressable with the usual 14-day feed. This is a first recurring-topic detector.
 Legacy topics, summary text and writing-model choices remain unchanged.
 Targeted bootstrap: classify-edition --article-id ID (repeatable).
+
+Manual classification runs outside systemd must set LLM_BASE_URL explicitly
+(the services already supply it). The live Actueel bootstrap confirmed Klimaattop
+across eight publisher hosts. Mobile directory → topic → article navigation
+was checked against the live origin, alongside nginx route checks.
