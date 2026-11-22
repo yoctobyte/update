@@ -15,6 +15,7 @@ class Article(db.Model):
     summary = db.Column(db.Text, nullable=True, index=True)  # ix: IS NOT NULL filter in listings + extract queue
     embedding = db.Column(db.LargeBinary, nullable=True)  # raw float32 bytes
     published_at = db.Column(db.DateTime, nullable=True, index=True)
+    summary_model = db.Column(db.String(16), nullable=True)  # persisted writing-trial assignment
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), index=True)
     hash = db.Column(db.String(64), unique=True, nullable=False, index=True)  # SHA-256 of URL
     # geo_scope: null = not yet classified (pending extraction); set by LLM after rewrite.

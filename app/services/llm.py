@@ -1,6 +1,8 @@
 """OpenAI API wrapper for language tasks."""
 import json
 import logging
+import re
+import secrets
 import time
 
 from ..config import Config
@@ -8,6 +10,34 @@ from ..config import Config
 logger = logging.getLogger(__name__)
 
 _client = None
+
+
+WRITING_MODELS = ("jan", "qwen")
+SUMMARY_MARKERS = {"jan": "✦", "qwen": "✧"}
+
+
+def writing_trial_enabled() -> bool:
+    return bool(Config.LLM_BASE_URL and Config.LLM_AB_ENABLED
+                and Config.TOWN.casefold() == "wageningen")
+
+
+def choose_writing_model(existing: str | None = None) -> str | None:
+    """Callers persist this assignment before I/O; failures never reroll it."""
+    if not writing_trial_enabled():
+        return None
+    return existing if existing in WRITING_MODELS else secrets.choice(WRITING_MODELS)
+
+
+def strip_summary_markers(text: str) -> str:
+    # Markers are presentation/provenance, not input to embeddings or synthesis.
+    return re.sub(r"(?m)^[✦✧] +", "", text)
+
+
+def mark_summary(text: str, model: str | None) -> str:
+    text = strip_summary_markers(text.strip())
+    if writing_trial_enabled() and model in SUMMARY_MARKERS:
+        return SUMMARY_MARKERS[model] + " " + text
+    return text
 
 
 def _get_client():
@@ -66,10 +96,15 @@ def _is_verbose() -> bool:
     return _VERBOSE
 
 
-def _call(messages: list[dict], model: str, max_tokens: int = 500) -> str | None:
+def _call(messages: list[dict], model: str, max_tokens: int = 500, *, task: str = "nano") -> str | None:
     client = _get_client()
-    if Config.LLM_BASE_URL and Config.LLM_MODEL:
-        model = Config.LLM_MODEL  # DEFAULT and STRONG both go to the local server
+    if writing_trial_enabled():
+        if task == "nano":
+            model = Config.LLM_NANO_MODEL
+        elif model not in WRITING_MODELS:
+            raise ValueError("writing trial needs an explicit Jan/Qwen assignment")
+    elif Config.LLM_BASE_URL and Config.LLM_MODEL:
+        model = Config.LLM_MODEL
     # Sanitize all message content upfront to avoid invalid JSON request bodies
     messages = [
         {**m, "content": _sanitize(m["content"])} if isinstance(m.get("content"), str) else m
@@ -88,6 +123,8 @@ def _call(messages: list[dict], model: str, max_tokens: int = 500) -> str | None
                 max_tokens=max_tokens,
                 temperature=0.2,
             )
+            if writing_trial_enabled() and response.model != model:
+                raise RuntimeError(f"Model attribution mismatch: requested {model}, got {response.model}")
             result = response.choices[0].message.content.strip()
             if _is_verbose():
                 logger.info("LLM ← %s", result[:200].replace("\n", " "))
@@ -254,6 +291,7 @@ def rewrite_article(
     extracted_text: str,
     geo_ctx: dict,
     existing_topics: list[str] | None = None,
+    *, model: str | None = None,
 ) -> tuple[str, str, str, list[str]] | None:
     """
     Generate our own title, condense the article into one paragraph in Dutch,
@@ -265,6 +303,7 @@ def rewrite_article(
 
     geo_ctx keys: town, province, region_towns (list), province_towns (list).
     """
+    model = choose_writing_model(model)
     town = geo_ctx.get("town", "")
     province = geo_ctx.get("province", "")
     region_towns = geo_ctx.get("region_towns", [])
@@ -308,8 +347,8 @@ Tekst:
 
     result = _call(
         [{"role": "user", "content": prompt}],
-        model=Config.OPENAI_MODEL_DEFAULT,
-        max_tokens=500,
+        model=model or Config.OPENAI_MODEL_DEFAULT,
+        max_tokens=500, task="writing",
     )
     if not result:
         return None
@@ -327,17 +366,19 @@ Tekst:
             lbl.strip() for lbl in raw_topics
             if isinstance(lbl, str) and lbl.strip()
         ]
-        return t, s, geo_scope, topic_labels
+        return t, mark_summary(s, model), geo_scope, topic_labels
     except (json.JSONDecodeError, TypeError):
         logger.warning("rewrite_article returned invalid JSON: %s", result)
         return None
 
 
-def summarize_story(articles_text: list[str]) -> str | None:
+def summarize_story(articles_text: list[str], *, model: str | None = None) -> str | None:
     """
     Summarize multiple article texts into a short Dutch summary (max ~200 words).
     Only called when 2+ sources cover the same story.
     """
+    model = choose_writing_model(model)
+    articles_text = [strip_summary_markers(t) for t in articles_text]
     combined = "\n\n---\n\n".join(articles_text[:5])
     prompt = f"""Hieronder staan {len(articles_text)} nieuwsberichten over hetzelfde onderwerp.
 Schrijf een neutrale samenvatting in het Nederlands van maximaal 200 woorden.
@@ -345,14 +386,16 @@ Geef alleen de samenvatting, geen inleiding of uitleg.
 
 {combined[:6000]}"""
 
-    return _call(
+    result = _call(
         [{"role": "user", "content": prompt}],
-        model=Config.OPENAI_MODEL_DEFAULT,
-        max_tokens=300,
+        model=model or Config.OPENAI_MODEL_DEFAULT,
+        max_tokens=300, task="writing",
     )
 
+    return mark_summary(result, model) if result else None
 
-def describe_story(summaries: list[str]) -> tuple[str, str] | None:
+
+def describe_story(summaries: list[str], *, model: str | None = None) -> tuple[str, str] | None:
     """Generate a short title and synthesized description for a story from 2+ article summaries.
 
     Returns (title, description) or None on failure.
@@ -360,6 +403,8 @@ def describe_story(summaries: list[str]) -> tuple[str, str] | None:
     Description: max 150 words, neutral Dutch paragraph synthesizing all sources.
     Duplicate information across sources is merged, not repeated.
     """
+    model = choose_writing_model(model)
+    summaries = [strip_summary_markers(t) for t in summaries]
     combined = "\n\n---\n\n".join(summaries[:8])
     prompt = f"""Hieronder staan {len(summaries)} nieuwssamenvattingen over hetzelfde onderwerp, afkomstig van verschillende bronnen.
 
@@ -374,8 +419,8 @@ Samenvattingen:
 
     result = _call(
         [{"role": "user", "content": prompt}],
-        model=Config.OPENAI_MODEL_DEFAULT,
-        max_tokens=350,
+        model=model or Config.OPENAI_MODEL_DEFAULT,
+        max_tokens=350, task="writing",
     )
     if not result:
         return None
@@ -385,7 +430,7 @@ Samenvattingen:
         description = (data.get("description") or "").strip()
         if not title or not description:
             return None
-        return title, description
+        return title, mark_summary(description, model)
     except (json.JSONDecodeError, TypeError):
         logger.warning("describe_story returned invalid JSON: %s", result)
         return None
@@ -398,6 +443,7 @@ def suggest_topics(title: str, summary: str, existing_topics: list[str]) -> list
     """
     if not existing_topics:
         return []
+    summary = strip_summary_markers(summary)
     topics_json = json.dumps(existing_topics, ensure_ascii=False)
     prompt = f"""Welke van de volgende onderwerpen zijn van toepassing op dit nieuwsartikel?
 Kies ALLE toepasselijke onderwerpen — een artikel kan over meerdere onderwerpen gaan.
@@ -442,6 +488,7 @@ Samenvatting: {summary}"""
 def evaluate_frontpage_worthy(title: str, summary: str, custom_prompt: str | None = None) -> bool | None:
     """Ask LLM if a national article is worthy of the local front page.
     Returns True/False, or None on failure."""
+    summary = strip_summary_markers(summary)
     template = custom_prompt or _DEFAULT_FRONTPAGE_PROMPT
     prompt = template.format(title=title, summary=summary[:500])
 

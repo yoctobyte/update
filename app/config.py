@@ -86,6 +86,9 @@ class Config:
     # When set, ALL text calls go here; vision calls are disabled (text-only model).
     LLM_BASE_URL: str = os.environ.get("LLM_BASE_URL", "")
     LLM_MODEL: str = os.environ.get("LLM_MODEL", "")  # optional; llama-server ignores it
+    # Wageningen writing trial: nano tasks -> Jan; writing -> persisted Jan/Qwen coin flip.
+    LLM_AB_ENABLED: bool = os.environ.get("LLM_AB_ENABLED", "0") == "1"
+    LLM_NANO_MODEL: str = os.environ.get("LLM_NANO_MODEL", "jan")
     LLM_TIMEOUT: float = float(os.environ.get("LLM_TIMEOUT", "600"))
 
     # Key for LLM_BASE_URL — from env, else ~/.config/lokaalnieuws/llm_api_key

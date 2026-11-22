@@ -10,7 +10,7 @@ from bs4 import BeautifulSoup
 from ..extensions import db
 from ..models import Article, ExtractionRule, Source, Topic, SuggestedTopic
 from ..config import Config
-from .llm import rewrite_article, suggest_topics
+from .llm import rewrite_article, suggest_topics, choose_writing_model, writing_trial_enabled
 from .browser import get_html as _browser_get_html, read_cache as _read_cache
 
 logger = logging.getLogger(__name__)
@@ -38,6 +38,10 @@ def extract_article(article: Article) -> bool:
     _MAX_ATTEMPTS = 5
 
     source = article.source
+    writing_model = choose_writing_model(article.summary_model)
+    if writing_model and writing_model != article.summary_model:
+        article.summary_model = writing_model
+        db.session.commit()  # survive retries/restarts before the long LLM call
 
     # ── RSS: self-contained, no URL fetching ──────────────────────────────────
     if source.type == "rss":
@@ -59,11 +63,12 @@ def extract_article(article: Article) -> bool:
 
         geo_ctx = Config.geo_context()
         existing_topic_names = [t.name for t in Topic.query.order_by(Topic.name).all()]
-        result = rewrite_article(article.title, article.extracted_text, geo_ctx, existing_topic_names)
+        result = rewrite_article(article.title, article.extracted_text, geo_ctx, existing_topic_names, model=writing_model)
         if result:
             new_title, summary, geo_scope, topic_labels = result
             article.title = new_title
             article.summary = summary
+            article.summary_model = writing_model
             if source.trusted_local:
                 article.geo_scope = "local"
             else:
@@ -118,11 +123,12 @@ def extract_article(article: Article) -> bool:
         if text and len(text.strip()) > 50:
             article.extracted_text = text.strip()
             article.short_text = text.strip()[:300]
-            result = rewrite_article(article.title, article.extracted_text, geo_ctx, existing_topic_names)
+            result = rewrite_article(article.title, article.extracted_text, geo_ctx, existing_topic_names, model=writing_model)
             if result:
                 new_title, summary, geo_scope, topic_labels = result
                 article.title = new_title
                 article.summary = summary
+                article.summary_model = writing_model
                 if source.trusted_local:
                     article.geo_scope = "local"
                 else:
@@ -183,6 +189,13 @@ def extract_all_pending(app) -> None:
             .order_by(effective.desc(), Article.id.desc())
             .limit(50).all()
         )
+        if writing_trial_enabled():
+            # Assign every item independently first. Grouping changes only execution
+            # order, never the coin flip; retries retain the stored assignment.
+            for article in articles:
+                article.summary_model = choose_writing_model(article.summary_model)
+            db.session.commit()
+            articles.sort(key=lambda a: a.summary_model != "jan")
         succeeded = 0
         for article in articles:
             if extract_article(article):

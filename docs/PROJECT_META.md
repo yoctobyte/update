@@ -276,3 +276,28 @@ Timestamp: 2026-03-30 00:45 Europe/Amsterdam
   - `dossiers/`
   - `histsearch/`
   - `poo/`
+
+
+## Update — Wageningen Jan/Qwen trial
+
+Timestamp: 2026-11-22 Europe/Amsterdam
+
+- User requested nano tasks on Jan and a random 50/50 Jan/Qwen writing trial,
+  with subtle per-model Unicode markers at the start of summaries.
+- Implementation: explicit nano/writing task routing; persisted per-article and
+  per-story assignment; strict response-model verification; `✦` Jan / `✧` Qwen.
+- Extraction batches group preassigned cohorts to limit swaps without changing
+  the random choice. Existing summaries remain untouched/unattributed.
+- Migration 0024 is additive (two nullable columns, no articles-table copy).
+- Ten isolated tests passed on via's existing venv, including failure/retry
+  attribution, nano routing, grouping, feature gating and migration preservation.
+- Homeai on plexus provides per-request models, aliases, streams, bounded queue
+  batching, and the existing image/external-GPU policies. See homeai README.
+- Deployment discovery: the running web and scheduler actually used
+  `/home/ian/lokaalnieuws` on dev at 84792e6, seven commits ahead of the documented
+  stable baseline. Main lacked the local-LLM support already used in production.
+  Preserve that running baseline when promoting the trial to main; do not deploy
+  an older main tree or include unrelated local files. No upstream public push.
+- Local implementation checkout: `/data/projects/lokaalnieuws-ab` on plexus,
+  feature/jan-qwen-ab; isolated tests: `~/lokaalnieuws-ab-test` on via.
+- Operations / marker legend / rollback: NOTES.md, Wageningen writing trial.

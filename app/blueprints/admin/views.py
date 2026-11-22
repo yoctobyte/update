@@ -529,7 +529,11 @@ def story_edit(story_id):
     topics = Topic.query.order_by(Topic.name).all()
     if request.method == "POST":
         story.title = request.form["title"]
-        story.description = request.form.get("description")
+        description = request.form.get("description")
+        if description != story.description:
+            story.description_model = None
+            description = llm.strip_summary_markers(description or "")
+        story.description = description
         story.further_reading = request.form.get("further_reading")
         story.status = request.form.get("status", "active")
         topic_ids = request.form.getlist("topic_ids", type=int)
@@ -548,9 +552,14 @@ def story_summarize(story_id):
     if len(texts) < 2:
         flash("Minimaal 2 artikelen met tekst nodig voor samenvatting.", "error")
         return redirect(url_for("admin.story_edit", story_id=story_id))
-    summary = llm.summarize_story(texts)
+    model = llm.choose_writing_model(story.description_model)
+    if model and model != story.description_model:
+        story.description_model = model
+        db.session.commit()
+    summary = llm.summarize_story(texts, model=model)
     if summary:
         story.description = summary
+        story.description_model = model
         db.session.commit()
         flash("Samenvatting gegenereerd.", "success")
     else:
