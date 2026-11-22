@@ -135,15 +135,15 @@ class EditionRoutes(DatabaseHarness):
 
 class Sorting(DatabaseHarness):
     def test_batch_validation_retains_multiple_labels_but_rejects_unknown_labels(self):
-        raw = '{"1":["politiek","economie"],"2":["fake"],"3":[],"999":["sport"]}'
+        raw = '{"1":{"onderwerp":"woningbouwbeleid","rubrieken":["politiek","economie"]},"2":{"onderwerp":"test","rubrieken":["fake"]},"3":{"onderwerp":"test","rubrieken":[]},"999":{"onderwerp":"sport","rubrieken":["sport"]}}'
         with patch.object(llm, '_call', return_value=raw) as call:
-            result = editorial.classify_batch([dict(id=i, title='Kop', summary='Tekst') for i in (1, 2, 3)])
-        self.assertEqual(result, {1: ['politiek', 'economie']})
+            result = editorial.classify_batch([dict(id=i, title='Kop', summary='Tekst') for i in (900001, 900002, 900003)])
+        self.assertEqual(result, {900001: ['politiek', 'economie']})
         self.assertEqual(call.call_args.kwargs['task'], 'categorization')
 
     def test_sorting_still_uses_jan_with_writing_trial_disabled(self):
         client = Mock()
-        client.chat.completions.create.return_value = SimpleNamespace(model='jan', choices=[SimpleNamespace(message=SimpleNamespace(content='{"1":["wetenschap"]}'))])
+        client.chat.completions.create.return_value = SimpleNamespace(model='jan', choices=[SimpleNamespace(message=SimpleNamespace(content='{"1":{"onderwerp":"onderzoek","rubrieken":["wetenschap"]}}'))])
         with patch.object(Config, 'LLM_AB_ENABLED', False), patch.object(Config, 'LLM_MODEL', 'qwen'), patch.object(llm, '_get_client', return_value=client):
             self.assertEqual(editorial.classify_batch([dict(id=1, title='Kop', summary='Tekst')]), {1: ['wetenschap']})
         self.assertEqual(client.chat.completions.create.call_args.kwargs['model'], 'jan')
@@ -167,6 +167,23 @@ class Sorting(DatabaseHarness):
         with patch.object(editorial, 'classify_batch') as second:
             self.assertEqual(editorial.classify_pending(self.app), 0)
             second.assert_not_called()
+
+    def test_new_classifier_keeps_old_labels_until_a_valid_atomic_replacement(self):
+        article = self.article(1, ['wetenschap'])
+        db.session.add(EditorialClassification(article_id=1, attempts=2,
+            classified_at=datetime.now(timezone.utc).replace(tzinfo=None), model='jan'))
+        db.session.commit()
+        with patch.object(editorial, 'classify_batch', return_value={}):
+            self.assertEqual(editorial.classify_pending(self.app), 0)
+        state = db.session.get(EditorialClassification, 1)
+        self.assertEqual(state.attempts, 1)
+        self.assertEqual(state.model, editorial.CLASSIFIER_VERSION)
+        self.assertEqual({c.category for c in article.edition_categories}, {'wetenschap'})
+        with patch.object(editorial, 'classify_batch', return_value={1: ['samenleving']}):
+            self.assertEqual(editorial.classify_pending(self.app), 1)
+        self.assertEqual({c.category for c in article.edition_categories}, {'samenleving'})
+        self.assertIsNotNone(state.classified_at)
+        self.assertEqual(article.summary, '✦ Een kort nieuwsbericht.')
 
     def test_failure_retries_bounded_and_shared_lock_prevents_duplicate_workers(self):
         self.article(1)

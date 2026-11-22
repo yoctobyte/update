@@ -348,3 +348,19 @@ on via, timer/service sources in fleet-notes. Public GitHub remote left alone.
 Deployment plan: online DB backup, additive migration 0025, bounded Jan bootstrap,
 merge tested feature on main, one web-worker HUP and one scheduler restart.
 See NOTES.md for the public test paths, operations, compatibility and rollback.
+
+
+### Live content QA and classifier refinement
+
+The first 233/240 seed results exposed two semantic errors in browser QA:
+a football-trainer story lacked Sport, and a landmine report was tagged
+Wetenschap. Refined the Jan prompt to identify each item's subject before
+labels, use eight-item batches and simple per-batch item numbers, with examples
+that distinguish research from incidents/weather and sport from employment.
+Live evaluation on eight real headlines corrected those cases and kept tennis,
+politics, housing and entertainment distinctions. `jan:edition-v2` tracks this
+classifier version; older assignments are re-evaluated. Existing labels remain
+visible until replacement labels validate, then are replaced in one transaction.
+An added test verifies failure preserves old labels and a successful retry
+replaces them without touching summary text or its writing-trial attribution.
+Only the scheduler needs another restart for this backend-only refinement.

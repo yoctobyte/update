@@ -300,10 +300,13 @@ articles table or legacy topic membership. The new frontpage balances topic
 coverage and recency; active story siblings and duplicate URLs collapse within
 its bounded recent pool. This is a separate selection from legacy Uitgelicht.
 
-Jan categorizes title/summary snapshots in batches of 12. It may assign up to
+Jan categorizes title/summary snapshots in batches of 8, with simple local
+item numbers and a short subject rationale before selecting labels. It may assign up to
 four validated categories per article. This dedicated nano route stays on Jan
 even if the writing A/B trial is disabled; the existing writing split and its
-markers are preserved. Completed classification is persisted. Failed/missing
+markers are preserved. Completed classification and its classifier version are persisted. Version
+changes re-evaluate old labels; previous labels remain visible until a valid
+replacement is committed atomically. Failed/missing
 items retry at most three cycles. A shared file lock prevents overlapping CLI
 and scheduler runs, and no DB writer transaction spans an LLM call. HTTP page
 requests only read stored assignments; they never invoke an LLM.
