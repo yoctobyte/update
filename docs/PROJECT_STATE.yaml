@@ -3,7 +3,7 @@ last_updated: "2026-11-22 Europe/Amsterdam"
 project:
   name: "lokaalnieuws"
   branch: "main"
-  commit: "5c6c010"
+  commit: "b01d806"
   live_branch: "main"
   purpose: "Canonical structured project state for multi-agent handover."
 

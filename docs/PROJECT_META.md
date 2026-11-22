@@ -388,3 +388,13 @@ Only the scheduler needs another restart for this backend-only refinement.
   preservation). Styling is isolated and the frontend engine remains deferred.
 - Source refs and deployed main are backed up via plexus to the private NAS
   mirror; timer, service and operational instructions are versioned in fleet-notes.
+
+
+Final origin checks: nginx returned 200 for /frontpage and all nine rubric
+paths, each with noindex/nofollow and the new CSS; / remained 200 with legacy
+CSS and no new navigation links. Both NAS main refs matched 8d73724 before this
+documentation checkpoint. Live v2 replacements corrected the trainer to Sport
+(and Samenleving) and both landmine-report variants to Samenleving. The bounded
+300-item v2 refresh is an asynchronous bootstrap; the periodic classifier
+resumes missing work under its shared lock. Both services are active. No further
+web reload is required for styling (mtime-versioned asset) or label updates.
