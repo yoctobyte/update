@@ -143,7 +143,7 @@ def _describe_pending_stories(app) -> None:
         candidates = Story.query.filter(
             Story.description.is_(None),
             Story.status.in_(["suggested", "active"]),
-        ).all()
+        ).order_by(Story.updated_at.desc(), Story.id.desc()).all()  # newest first
 
         updated = 0
         for story in candidates:

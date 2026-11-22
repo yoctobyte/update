@@ -237,3 +237,44 @@ git checkout main
 git merge --no-ff dev
 ./run.sh   # restart production
 ```
+
+
+## Wageningen writing trial (2026-11-22)
+
+With `LLM_BASE_URL` pointing at homeai and `LLM_AB_ENABLED=1`, Wageningen uses
+`jan` for nano tasks (tags, relevance checks, structured extraction/rules).
+Article rewrites and story summaries/descriptions independently choose Jan or
+Qwen with probability 1/2. `articles.summary_model` and
+`stories.description_model` persist the choice before inference, including
+failed attempts, so retries do not reroll the cohort. Existing summaries are
+not backfilled or relabeled. The same assignment is used for later story refreshes.
+
+Generated summaries start with `✦` for Jan and `✧` for Qwen. The marker is added
+by our code after the server confirms its response model; the LLM does not
+choose it. Markers are removed from inputs to tagging and story synthesis;
+embeddings continue to use source text/snippets. Manual story-description edits
+clear attribution when the text changes. A mismatched response model fails
+instead of being mislabeled or silently falling back. The trial bypasses the
+legacy `LLM_MODEL` override; other towns and non-local API configurations keep
+the previous behavior. Set `LLM_AB_ENABLED=0` in both service drop-ins to disable
+future trial assignments (existing trial results/markers remain).
+
+Extraction batches first persist all independent coin flips, then process Jan
+and Qwen groups while preserving newest-first order within each group. Homeai
+has bounded affinity for its loaded model (8 calls / 60-second competing wait,
+checked between calls), preserving image priority and exclusive GPU leases.
+The mix is probabilistic, not exactly equal in every batch; compare completed
+and failed work separately. Nano calls are outside the writing experiment.
+
+Migration `0024` adds nullable attribution columns with native SQLite ADD COLUMN;
+it does not copy the large articles table or rewrite old summaries.
+
+Monitoring (read-only SQL):
+
+```sql
+SELECT summary_model, count(*) AS assigned,
+       sum(CASE WHEN summary LIKE '✦ %' OR summary LIKE '✧ %' THEN 1 ELSE 0 END) AS completed
+FROM articles WHERE summary_model IS NOT NULL GROUP BY summary_model;
+SELECT description_model, count(*) FROM stories
+WHERE description_model IS NOT NULL GROUP BY description_model;
+```

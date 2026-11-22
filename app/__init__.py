@@ -175,8 +175,15 @@ def create_app(town: str = None) -> Flask:
         and not os.environ.get("WERKZEUG_RUN_MAIN")
         and not _is_flask_cli  # CLI already excluded above
     )
+    #   - SCHEDULER=off: production web process; jobs run in their own process
+    #     (scheduler.py / lokaalnieuws-scheduler.service) so background work can
+    #     never slow down requests. Templates then reload via Jinja's own mtime
+    #     check instead of the check_templates job.
+    _scheduler_off = os.environ.get("SCHEDULER", "on") == "off"
+    if _scheduler_off:
+        app.jinja_env.auto_reload = True
     if (not app.config.get("TESTING") and not os.environ.get("TESTING")
-            and not os.environ.get("TEST_RENDER")
+            and not os.environ.get("TEST_RENDER") and not _scheduler_off
             and not _is_flask_cli and not _is_reloader_parent):
         import atexit
         from .services.scheduler_jobs import register_jobs

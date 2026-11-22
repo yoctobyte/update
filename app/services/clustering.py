@@ -143,7 +143,7 @@ def generate_story_description(story: Story) -> bool:
     Promotes story.status to 'active' on success.
     Returns True if description was written.
     """
-    from .llm import describe_story
+    from .llm import describe_story, choose_writing_model
 
     seen_urls: set = set()
     summaries: list[str] = []
@@ -158,13 +158,18 @@ def generate_story_description(story: Story) -> bool:
     if len(summaries) < 2:
         return False
 
-    result = describe_story(summaries)
+    model = choose_writing_model(story.description_model)
+    if model and model != story.description_model:
+        story.description_model = model
+        db.session.commit()
+    result = describe_story(summaries, model=model)
     if not result:
         return False
 
     title, description = result
     story.title = title
     story.description = description
+    story.description_model = model
     story.status = "active"
     db.session.commit()
     logger.info("Story %d description generated (%d unique sources)", story.id, len(summaries))
