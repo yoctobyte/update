@@ -96,6 +96,23 @@ class EditionRoutes(DatabaseHarness):
         body = self.client.get('/sport?gebied=nederland').get_data(as_text=True)
         self.assertNotIn('data-article-id="3"', body)
 
+    def test_war_and_geopolitics_are_independent_with_optional_overlap(self):
+        self.article(10, ['oorlog'], geo='intl', title='Aanval tijdens gewapend conflict')
+        self.article(11, ['geopolitiek'], geo='intl', title='Diplomatieke top over bondgenootschappen')
+        self.article(12, ['oorlog', 'geopolitiek'], geo='intl', title='Onderhandelingen over een wapenstilstand')
+        war = self.client.get('/oorlog').get_data(as_text=True)
+        geopolitical = self.client.get('/geopolitiek').get_data(as_text=True)
+        self.assertIn('data-article-id="10"', war)
+        self.assertNotIn('data-article-id="11"', war)
+        self.assertIn('data-article-id="11"', geopolitical)
+        self.assertNotIn('data-article-id="10"', geopolitical)
+        for body in (war, geopolitical):
+            self.assertIn('data-article-id="12"', body)
+            self.assertIn('css/edition.css', body)
+        legacy = self.client.get('/').get_data(as_text=True)
+        self.assertNotIn('href="/oorlog', legacy)
+        self.assertNotIn('href="/geopolitiek', legacy)
+
     def test_deduplicates_url_and_active_story_siblings(self):
         self.assertEqual([a.id for a in editorial.recent_articles(category='sport')], [3])
         story = Story(title='Een verhaal', status='active', articles=[self.local, self.multi])
@@ -140,6 +157,14 @@ class Sorting(DatabaseHarness):
             result = editorial.classify_batch([dict(id=i, title='Kop', summary='Tekst') for i in (900001, 900002, 900003)])
         self.assertEqual(result, {900001: ['politiek', 'economie']})
         self.assertEqual(call.call_args.kwargs['task'], 'categorization')
+
+    def test_classifier_accepts_separate_war_and_geopolitics_labels(self):
+        raw = json.dumps({'1': {'onderwerp': 'militaire aanval', 'rubrieken': ['oorlog']},
+                          '2': {'onderwerp': 'diplomatie', 'rubrieken': ['geopolitiek']},
+                          '3': {'onderwerp': 'vredesonderhandelingen', 'rubrieken': ['oorlog', 'geopolitiek']}})
+        with patch.object(llm, '_call', return_value=raw):
+            result = editorial.classify_batch([dict(id=i, title='Kop', summary='Tekst') for i in (20, 21, 22)])
+        self.assertEqual(result, {20: ['oorlog'], 21: ['geopolitiek'], 22: ['oorlog', 'geopolitiek']})
 
     def test_sorting_still_uses_jan_with_writing_trial_disabled(self):
         client = Mock()

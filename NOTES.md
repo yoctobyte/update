@@ -285,7 +285,8 @@ WHERE description_model IS NOT NULL GROUP BY description_model;
 ## Unlisted newspaper edition (2026-11-22)
 
 Open `/frontpage` directly. Other new paths: `/politiek`, `/economie`, `/cultuur`,
-`/wetenschap`, `/sport`, `/technologie`, `/gezondheid`, `/samenleving`, `/achterklap`.
+`/wetenschap`, `/sport`, `/technologie`, `/gezondheid`, `/samenleving`, `/achterklap`,
+`/oorlog` and `/geopolitiek`.
 These are deliberately absent from the legacy navigation and sitemap and send
 `X-Robots-Tag: noindex, nofollow`. The existing `/`, geographic pages, topics,
 curation and CSS remain in place. New article links stay under
@@ -335,3 +336,17 @@ Public GitHub publication is separate and was not changed for this experiment.
 To remove the experimental edition, revert its application commit, HUP the web
 workers, and restart the scheduler once; the additive tables can remain safely.
 Do not downgrade the migration while current code still references its tables.
+
+
+Oorlog and Geopolitiek are independent rubrics (classifier `jan:edition-v3`).
+Oorlog covers armed conflict, attacks/fronts and direct humanitarian consequences;
+Geopolitiek covers international power, diplomacy, alliances, sanctions and
+strategic interstate relations. A story can have both tags, but neither route
+implicitly includes the other. A later blended channel can query both tags
+without erasing their distinction. Politiek now focuses on domestic/local policy.
+A taxonomy version change refreshes recent labels in the background, retaining
+previous labels until a valid atomic replacement is ready.
+
+The masthead overlaps the dateline divider and uses tighter spacing. CSS-only
+iterations still require no web reload. Date text and navigation remain clear;
+source metadata wraps rather than overflowing a narrow card.

@@ -398,3 +398,21 @@ documentation checkpoint. Live v2 replacements corrected the trainer to Sport
 300-item v2 refresh is an asynchronous bootstrap; the periodic classifier
 resumes missing work under its shared lock. Both services are active. No further
 web reload is required for styling (mtime-versioned asset) or label updates.
+
+
+## Oorlog / Geopolitiek and compact masthead — 2026-11-22
+
+User added two distinct requests during the same task: separate Oorlog and
+Geopolitiek sections (optional overlap, possible combined channel later), and
+compress header space by letting the site title overlap. Added /oorlog and
+/geopolitiek through the shared registry, with definitions/examples separating
+actual warfare from diplomacy, and both labels for ceasefire negotiations.
+No automatic parent/child mapping; existing multi-label data supports a later
+blended view. Bumped classifier to jan:edition-v3 so recent articles refresh.
+
+The title sits over the dateline rule on a paper-colored backing, with reduced
+masthead/section spacing. Date text stays unobscured. Initial browser checks
+measured 75px saved on desktop and 65px on phones; a small tablet source-metadata
+overflow was caught and corrected with scoped wrapping. Existing site CSS is
+untouched. 24 application tests pass, including independent/overlapping feeds
+and accepting both new labels. No schema migration or summary rewrite needed.

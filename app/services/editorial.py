@@ -18,7 +18,9 @@ from . import llm
 
 logger = logging.getLogger(__name__)
 RUBRICS = (
-    ('politiek', 'Politiek', 'Bestuur, verkiezingen, overheidsbeleid en internationale politiek.'),
+    ('politiek', 'Politiek', 'Binnenlands en lokaal bestuur, verkiezingen en overheidsbeleid.'),
+    ('oorlog', 'Oorlog', 'Gewapende conflicten, militaire aanvallen, frontontwikkelingen en directe humanitaire gevolgen van oorlog.'),
+    ('geopolitiek', 'Geopolitiek', 'Internationale machtsverhoudingen, diplomatie, bondgenootschappen, sancties en strategische relaties tussen staten.'),
     ('economie', 'Economie', 'Bedrijven, werk, geld, handel, wonen en de woningmarkt.'),
     ('cultuur', 'Cultuur', 'Kunst, muziek, boeken, film, erfgoed en culturele evenementen.'),
     ('wetenschap', 'Wetenschap', 'Onderzoek, wetenschappelijke ontdekkingen en hun gevolgen.'),
@@ -28,7 +30,7 @@ RUBRICS = (
     ('samenleving', 'Samenleving', 'Onderwijs, veiligheid, dagelijks leven, weer en maatschappelijke ontwikkelingen.'),
     ('achterklap', 'Achterklap', 'Bekende personen, showbizz en hun persoonlijke leven; niet gewone kunstrecensies.'),
 )
-CLASSIFIER_VERSION = 'jan:edition-v2'
+CLASSIFIER_VERSION = 'jan:edition-v3'
 RUBRIC_NAMES = {slug: name for slug, name, _ in RUBRICS}
 AREAS = {'alles': ('Overal', None), 'lokaal': ('Wageningen', ('local',)),
          'regio': ('Regio', ('local', 'region')), 'nederland': ('Nederland', ('local', 'region', 'province', 'national')),
@@ -53,6 +55,13 @@ Voorbeelden:
 - Een ontploffing van een oude granaat met gewonden: samenleving, geen wetenschap of gezondheid.
 Gezondheid gaat over zorg, volksgezondheid of medische ontwikkelingen, niet elk incident met slachtoffers.
 - Een gemeenteraad die een woningbouwplan bespreekt: politiek en economie.
+- Een raketaanval op een stad tijdens een gewapend conflict: oorlog.
+- Een NAVO-top over bondgenootschappen of diplomatie tussen grootmachten: geopolitiek.
+- Onderhandelingen tussen landen over een wapenstilstand: oorlog en geopolitiek.
+Oorlog en geopolitiek zijn aparte rubrieken: kies beide alleen als beide inhoudelijk
+centraal staan. Een buitenlands bericht is niet automatisch geopolitiek.
+Een ongeluk met een oude granaat is niet automatisch een lopend oorlogsconflict;
+directe gevolgen van oorlogsgeweld kunnen wel onder oorlog vallen.
 - Onderzoekers die een nieuw vaccin testen: wetenschap en gezondheid.
 - Een zangeres die haar nieuwe relatie bekendmaakt: achterklap; een recensie van haar concert: cultuur.
 - Een gewone weersverwachting: samenleving; een onderzoek naar klimaatverandering: wetenschap.
