@@ -256,8 +256,10 @@ embeddings continue to use source text/snippets. Manual story-description edits
 clear attribution when the text changes. A mismatched response model fails
 instead of being mislabeled or silently falling back. The trial bypasses the
 legacy `LLM_MODEL` override; other towns and non-local API configurations keep
-the previous behavior. Set `LLM_AB_ENABLED=0` in both service drop-ins to disable
-future trial assignments (existing trial results/markers remain).
+the previous behavior. Set `LLM_AB_ENABLED=0` in the local `.env`, reload the gunicorn workers
+(`sudo systemctl kill --kill-who=main --signal=HUP lokaalnieuws`), and restart
+`lokaalnieuws-scheduler` to disable future trial assignments. Existing trial
+results/markers remain. No new credentials are needed.
 
 Extraction batches first persist all independent coin flips, then process Jan
 and Qwen groups while preserving newest-first order within each group. Homeai

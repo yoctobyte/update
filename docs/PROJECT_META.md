@@ -1,7 +1,7 @@
 # Project Meta
 **Purpose:** shared deep handover, constraints, and agent-coordination file
-**Last updated:** 2026-03-31
-**Branch context:** `dev`
+**Last updated:** 2026-11-22
+**Branch context:** `main` (production; dev baseline promoted 2026-11-22)
 **Live serving assumption:** production runs from `main`; do not disturb the running instance from `dev`
 
 ## Audience
