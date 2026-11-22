@@ -1,0 +1,8 @@
+<article class="article-card edition-card{% if lead|default(false) %} edition-card--lead{% endif %}" data-article-id="{{ article.id }}" data-categories="{{ article.edition_categories|map(attribute='category')|join(' ') }}">
+  <div class="edition-card-labels">
+    {% for tag in article.edition_categories[:2] %}<a class="edition-kicker" data-category="{{ tag.category }}" href="{{ section_url(tag.category, gebied=active_area) }}">{{ rubric_names[tag.category] }}</a>{% endfor %}
+  </div>
+  <h2 class="article-title"><a href="{{ edition_article_url(article) }}">{{ article.title }}</a></h2>
+  <p class="article-snippet">{{ article.summary }}</p>
+  <div class="article-footer"><span>{{ article.source.name }}</span><time datetime="{{ (article.published_at or article.created_at).isoformat() }}">{{ edition_date(article.published_at or article.created_at) }}</time>{% if article.geo_scope in ('local', 'region') %}<span class="edition-local">{{ site_town if article.geo_scope == 'local' else 'Regio' }}</span>{% endif %}</div>
+</article>

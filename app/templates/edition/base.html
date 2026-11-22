@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="nl" data-layout="editorial">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="light">
+  <title>{% block title %}{{ section_title|default('Voorpagina') }}{% endblock %} · {{ site_name }}</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/edition.css') }}?v={{ edition_css_version }}">
+</head>
+<body class="news-edition" data-layout="editorial">
+  <a class="edition-skip" href="#nieuws">Naar het nieuws</a>
+  <div class="edition-shell">
+    <div class="edition-dateline"><time>{{ edition_today }}</time><span>Nieuws uit verschillende bronnen</span></div>
+    <header class="edition-masthead">
+      <a class="edition-brand" href="{{ section_url() }}">{{ site_name }}</a>
+      <p>Van dichtbij tot ver daarbuiten.</p>
+    </header>
+    <nav class="edition-nav" aria-label="Nieuwsrubrieken">
+      <a href="{{ section_url(gebied=active_area) }}" {% if active_section == 'frontpage' %}aria-current="page"{% endif %}>Voorpagina</a>
+      {% for slug, name, description in rubrics %}
+      <a href="{{ section_url(slug, gebied=active_area) }}" {% if active_section == slug %}aria-current="page"{% endif %}>{{ name }}</a>
+      {% endfor %}
+    </nav>
+    <main id="nieuws" class="edition-main" tabindex="-1">{% block content %}{% endblock %}</main>
+    <footer class="edition-footer"><a class="edition-wordmark" href="{{ section_url() }}">{{ site_name }}</a><p>Nieuws uit verschillende bronnen. Een bredere blik op de dag.</p><a href="{{ url_for('main.regio') }}">Nieuws uit de regio</a></footer>
+  </div>
+</body>
+</html>

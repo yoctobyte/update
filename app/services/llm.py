@@ -98,7 +98,9 @@ def _is_verbose() -> bool:
 
 def _call(messages: list[dict], model: str, max_tokens: int = 500, *, task: str = "nano") -> str | None:
     client = _get_client()
-    if writing_trial_enabled():
+    if task == "categorization" and Config.LLM_BASE_URL:
+        model = "jan"
+    elif writing_trial_enabled():
         if task == "nano":
             model = Config.LLM_NANO_MODEL
         elif model not in WRITING_MODELS:
@@ -123,7 +125,7 @@ def _call(messages: list[dict], model: str, max_tokens: int = 500, *, task: str 
                 max_tokens=max_tokens,
                 temperature=0.2,
             )
-            if writing_trial_enabled() and response.model != model:
+            if (writing_trial_enabled() or task == "categorization") and response.model != model:
                 raise RuntimeError(f"Model attribution mismatch: requested {model}, got {response.model}")
             result = response.choices[0].message.content.strip()
             if _is_verbose():

@@ -2,8 +2,8 @@ schema_version: 1
 last_updated: "2026-11-22 Europe/Amsterdam"
 project:
   name: "lokaalnieuws"
-  branch: "dev"
-  commit: "1b57ad4"
+  branch: "main"
+  commit: "5c6c010"
   live_branch: "main"
   purpose: "Canonical structured project state for multi-agent handover."
 
@@ -15,6 +15,7 @@ read_order:
 
 progress:
   summary:
+    - "Unlisted newspaper edition implemented at /frontpage and Dutch rubric paths, with isolated CSS, multi-label Jan sorting and independent geographic filters. 21 application tests pass; deployment record in PROJECT_META.md."
     - "Wageningen Jan/Qwen writing trial implemented: persisted random cohorts, decorative model markers; nano tasks use Jan. Deployed on main on 2026-11-22; 10 isolated tests passed; deployment details in PROJECT_META.md."
     - "Human-facing operational notes and agent-oriented meta handover docs are in place."
     - "Shared multi-agent entrypoints now exist for OpenAI/Codex, Claude, and Gemini."
@@ -67,6 +68,7 @@ goals:
       priority: "active"
       item: "Keep homepage routing stable while allowing admin to choose the active main view."
   product_direction:
+    - "2026-11-22: overhaul in parallel at unlisted /frontpage; leave the existing site/nav intact. Fresh newspaper CSS, future selectable layout engine with compatible hooks."
     - "Experiment-first themed views."
     - "Stable lane URLs even while homepage mapping changes."
     - "No public-cookie-heavy design unless strongly justified."

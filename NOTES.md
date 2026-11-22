@@ -280,3 +280,55 @@ FROM articles WHERE summary_model IS NOT NULL GROUP BY summary_model;
 SELECT description_model, count(*) FROM stories
 WHERE description_model IS NOT NULL GROUP BY description_model;
 ```
+
+
+## Unlisted newspaper edition (2026-11-22)
+
+Open `/frontpage` directly. Other new paths: `/politiek`, `/economie`, `/cultuur`,
+`/wetenschap`, `/sport`, `/technologie`, `/gezondheid`, `/samenleving`, `/achterklap`.
+These are deliberately absent from the legacy navigation and sitemap and send
+`X-Robots-Tag: noindex, nofollow`. The existing `/`, geographic pages, topics,
+curation and CSS remain in place. New article links stay under
+`/frontpage/nieuws/<id>/<slug>`; only Regio links into the old edition.
+
+Categories are multi-label and orthogonal to the existing `geo_scope` dimension.
+`?gebied=lokaal|regio|nederland|wereld` filters any rubric without changing its
+category. The default is `alles`. The fixed Dutch registry is `RUBRICS` in
+`app/services/editorial.py`. Migration 0025 creates only two small tables:
+`article_categories` and `editorial_classifications`. It never rewrites the large
+articles table or legacy topic membership. The new frontpage balances topic
+coverage and recency; active story siblings and duplicate URLs collapse within
+its bounded recent pool. This is a separate selection from legacy Uitgelicht.
+
+Jan categorizes title/summary snapshots in batches of 12. It may assign up to
+four validated categories per article. This dedicated nano route stays on Jan
+even if the writing A/B trial is disabled; the existing writing split and its
+markers are preserved. Completed classification is persisted. Failed/missing
+items retry at most three cycles. A shared file lock prevents overlapping CLI
+and scheduler runs, and no DB writer transaction spans an LLM call. HTTP page
+requests only read stored assignments; they never invoke an LLM.
+
+The `classify_edition` scheduler job runs every two minutes (48 recent summaries
+per cycle, last 14 days). To seed a larger recent window deliberately:
+
+```sh
+TOWN=wageningen SCHEDULER=off .venv/bin/flask classify-edition --limit 240 --workers 3
+```
+
+The CSS lives in `app/static/css/edition.css`, scoped to `.news-edition`.
+Templates live in `app/templates/edition/`. Shared `article-card`,
+`article-title`, `article-snippet`, `article-footer` classes plus `data-layout`,
+`data-layout-region` and article/category hooks support a later selectable
+CSS/JS layout engine. No layout JS engine or skin selector is introduced yet.
+CSS URLs use the file mtime so style iterations need no process reload.
+
+Source backup: plexus pulls via's Git refs into `~/mirrors/lokaalnieuws.git`
+and pushes to private `githome:lokaalnieuws.git` on Hugh, mirrored to Cube.
+`lokaalnieuws-git-backup.timer` on plexus runs every 15 minutes, including after
+logout/reboot (persistent timer + user lingering). Via holds no NAS credential.
+A manual checkpoint is `~/fleet-notes/bin/backup-lokaalnieuws-git` on plexus.
+Public GitHub publication is separate and was not changed for this experiment.
+
+To remove the experimental edition, revert its application commit, HUP the web
+workers, and restart the scheduler once; the additive tables can remain safely.
+Do not downgrade the migration while current code still references its tables.

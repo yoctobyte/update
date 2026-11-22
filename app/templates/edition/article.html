@@ -1,0 +1,15 @@
+{% extends 'edition/base.html' %}
+{% block title %}{{ article.title }}{% endblock %}
+{% block content %}
+<div class="edition-story-layout">
+  <article class="edition-story article-detail" data-article-id="{{ article.id }}" data-layout-region="article">
+    <div class="edition-card-labels">{% for tag in article.edition_categories %}<a class="edition-kicker" data-category="{{ tag.category }}" href="{{ section_url(tag.category) }}">{{ rubric_names[tag.category] }}</a>{% endfor %}</div>
+    <h1 class="article-title">{{ article.title }}</h1>
+    <div class="article-footer"><span>{{ article.source.name }}</span><time datetime="{{ (article.published_at or article.created_at).isoformat() }}">{{ edition_date(article.published_at or article.created_at) }}</time></div>
+    <p class="article-snippet edition-story-summary">{{ article.summary }}</p>
+    <a class="edition-source-link" href="{{ article.url }}" rel="noopener" target="_blank">Lees het volledige bericht bij {{ article.source.name }}</a>
+    <p class="edition-source-note">Dit overzicht bundelt nieuws van verschillende bronnen. Het oorspronkelijke bericht vindt u bij de uitgever.</p>
+  </article>
+  <aside class="edition-related"><h2>Lees ook</h2>{% for other in related %}<article><p class="edition-eyebrow">{{ other.source.name }}</p><h3><a href="{{ edition_article_url(other) }}">{{ other.title }}</a></h3></article>{% endfor %}<a class="edition-back-link" href="{{ section_url() }}">Terug naar de voorpagina</a></aside>
+</div>
+{% endblock %}

@@ -92,6 +92,8 @@ def create_app(town: str = None) -> Flask:
     from .blueprints.admin import bp as admin_bp
     from .blueprints.dossiers import bp as dossiers_bp
 
+    from .blueprints.edition import bp as edition_bp
+    app.register_blueprint(edition_bp)
     app.register_blueprint(main_bp)
     app.register_blueprint(admin_bp, url_prefix="/admin")
     app.register_blueprint(dossiers_bp)

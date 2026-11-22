@@ -322,3 +322,29 @@ Timestamp: 2026-11-22 Europe/Amsterdam
 - Plexus homeai has 36 passing unit/integration tests; news has 10. Feature tests
   also passed on via in its existing venv before deployment. Operation details,
   marker legend and disable instructions are in NOTES.md.
+
+
+## Unlisted newspaper edition — 2026-11-22
+
+User scope: first verify Git backups; add a fresh, unlisted `/frontpage` and
+traditional Dutch topic routes, multiple categories per article, independent
+geography, isolated fresh CSS. Existing website stays substantially unchanged.
+Only Regio links back. Keep compatible classes/hooks for later selectable CSS
+and layout JS; do not implement that engine yet. Work on the live service with
+few reloads, not a cumbersome second site.
+
+Implementation is on feature/frontpage-sections based on the current production
+main tree. New `edition` blueprint/templates/CSS and two small category tables;
+legacy templates/CSS/topics are untouched. Jan classification uses small JSON
+batches, validates labels, bounds retries, persists results, uses a cross-process
+file lock and commits attempts before model I/O. HTTP rendering never runs LLMs.
+21 tests pass (11 edition/sorting/migration cases plus the 10 writing-trial tests).
+An in-process test client and existing Chromium checked 1440px desktop and 390px
+phone layouts without horizontal document overflow; no staging service was built.
+
+Backup repaired first: private mirrored Git on Hugh and Cube verified against
+via main at 5c6c010; automatic quarter-hour pull from plexus, no NAS credentials
+on via, timer/service sources in fleet-notes. Public GitHub remote left alone.
+Deployment plan: online DB backup, additive migration 0025, bounded Jan bootstrap,
+merge tested feature on main, one web-worker HUP and one scheduler restart.
+See NOTES.md for the public test paths, operations, compatibility and rollback.

@@ -1,7 +1,7 @@
 """APScheduler job definitions."""
 import logging
 import traceback
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from ..config import Config
@@ -175,6 +175,7 @@ def register_jobs(scheduler, app) -> None:
     from .clustering import cluster_new_articles
     from .watcher import fetch_all_watched
     from .frontpage import evaluate_pending, update_frontpage
+    from .editorial import classify_pending as classify_edition
 
     # Pre-warm the embedding model in a background thread so it's ready before
     # the first embed_pending job fires — avoids loading during interpreter shutdown.
@@ -185,6 +186,12 @@ def register_jobs(scheduler, app) -> None:
     # startup takes longer than the default 1-second grace window.
     now = datetime.now()
     STARTUP_GRACE = 60  # seconds
+
+    scheduler.add_job(
+        id="classify_edition", func=_wrap("classify_edition", classify_edition), args=[app],
+        trigger="interval", minutes=2, next_run_time=now + timedelta(minutes=2),
+        misfire_grace_time=STARTUP_GRACE, replace_existing=True,
+    )
 
     scheduler.add_job(
         id="fetch_all_sources",

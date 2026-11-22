@@ -6,6 +6,14 @@ from flask import Flask
 
 def register_commands(app: Flask) -> None:
 
+    @app.cli.command("classify-edition")
+    @click.option("--limit", default=48, type=click.IntRange(1, 600))
+    @click.option("--workers", default=1, type=click.IntRange(1, 3))
+    def classify_edition(limit, workers):
+        """Classify recent summaries into the independent edition rubrics with Jan."""
+        from ..services.editorial import classify_pending
+        click.echo(f"Classified {classify_pending(app, limit=limit, workers=workers)} articles.")
+
     @app.cli.command("init-town")
     @click.argument("town")
     def init_town(town: str):

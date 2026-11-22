@@ -2,6 +2,7 @@ from .associations import article_topics, article_stories, story_topics, event_t
 from .topic import Topic
 from .source import Source
 from .extraction_rule import ExtractionRule
+from .editorial import ArticleCategory, EditorialClassification
 from .article import Article
 from .story import Story
 from .story_merge_log import StoryMergeLog
@@ -20,6 +21,7 @@ from .removal_request import RemovalRequest
 __all__ = [
     "article_topics", "article_stories", "story_topics", "event_topics", "event_articles",
     "redactie_event_topics", "suggested_topic_articles",
+    "ArticleCategory", "EditorialClassification",
     "Topic", "Source", "ExtractionRule", "Article", "Story", "StoryMergeLog", "Event",
     "RedactieEvent", "Opinion", "ContactMessage", "WatchedURL", "SuggestedTopic",
     "FrontpageItem", "NewsLaneItem", "LANE_TODAY", "LANE_WEEK",
