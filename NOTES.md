@@ -243,11 +243,18 @@ git merge --no-ff dev
 
 With `LLM_BASE_URL` pointing at homeai and `LLM_AB_ENABLED=1`, Wageningen uses
 `jan` for nano tasks (tags, relevance checks, structured extraction/rules).
-Article rewrites and story summaries/descriptions independently choose Jan or
-Qwen with probability 1/2. `articles.summary_model` and
-`stories.description_model` persist the choice before inference, including
-failed attempts, so retries do not reroll the cohort. Existing summaries are
-not backfilled or relabeled. The same assignment is used for later story refreshes.
+Article rewrites and story summaries/descriptions pick the model **by load**
+(since 2026-11-26; it was a 50/50 coin flip before): **Jan** while there is a
+backlog (more than `LLM_QWEN_MAX_BACKLOG`, default 10, articles with no summary
+and not skipped) or while homeai is busy; **Qwen** only when we are caught up
+*and* homeai's `GET /queue` shows nothing waiting: no LLM waiters, no queued or
+drawing images, no external GPU reservation (dubaai, training), no drain, no load
+errors. The GPU is shared with those other users, so if `/queue` can't be read,
+homeai counts as busy. The decision is cached for `LLM_LOAD_CHECK_SECONDS` (30)
+and a change is logged as `Writing model -> ...`. `articles.summary_model` and
+`stories.description_model` still record the model before inference, but every
+attempt and every story refresh chooses again, so a retry made after a backlog
+formed goes to Jan. Existing summaries are not backfilled or relabeled.
 
 Generated summaries start with `✦` for Jan and `✧` for Qwen. The marker is added
 by our code after the server confirms its response model; the LLM does not
@@ -261,12 +268,10 @@ the previous behavior. Set `LLM_AB_ENABLED=0` in the local `.env`, reload the gu
 `lokaalnieuws-scheduler` to disable future trial assignments. Existing trial
 results/markers remain. No new credentials are needed.
 
-Extraction batches first persist all independent coin flips, then process Jan
-and Qwen groups while preserving newest-first order within each group. Homeai
-has bounded affinity for its loaded model (8 calls / 60-second competing wait,
-checked between calls), preserving image priority and exclusive GPU leases.
-The mix is probabilistic, not exactly equal in every batch; compare completed
-and failed work separately. Nano calls are outside the writing experiment.
+Extraction batches run newest first; the load check makes consecutive calls use
+the same model, so homeai rarely swaps. Because Qwen only writes in quiet periods,
+the Jan/Qwen cohorts are no longer a random split: keep that in mind when you
+compare them. Nano calls are always Jan.
 
 Migration `0024` adds nullable attribution columns with native SQLite ADD COLUMN;
 it does not copy the large articles table or rewrite old summaries.

@@ -2,8 +2,8 @@
 import json
 import logging
 import re
-import secrets
 import time
+import urllib.request
 
 from ..config import Config
 
@@ -21,11 +21,62 @@ def writing_trial_enabled() -> bool:
                 and Config.TOWN.casefold() == "wageningen")
 
 
+_load_choice: tuple[float, str] | None = None
+
+
+def _writing_backlog() -> int:
+    from ..models import Article
+    return (Article.query
+            .filter(Article.summary.is_(None), Article.skip_extraction == False)  # noqa: E712
+            .count())
+
+
+def _homeai_idle() -> bool:
+    """True only when homeai has nothing queued: no LLM waiters, no images queued or
+    drawing, no external GPU reservation, no drain, no model-load errors. Any doubt
+    (unreachable, bad answer) counts as busy."""
+    root = Config.LLM_BASE_URL.rstrip("/").removesuffix("/v1")
+    try:
+        req = urllib.request.Request(
+            root + "/queue", headers={"Authorization": f"Bearer {Config._read_llm_key()}"})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.load(resp)
+        gpu = data["gpu"]
+        return (not data.get("jobs") and gpu.get("llm_waiting") == 0
+                and gpu.get("drawing") is None and gpu.get("gpu_reservation") is None
+                and not gpu.get("draining") and not gpu.get("llm_errors"))
+    except Exception as exc:
+        logger.warning("homeai /queue unreadable, treating as busy: %s", exc)
+        return False
+
+
+def load_based_writing_model() -> str:
+    """Jan while we have a backlog or homeai is busy; Qwen only when both are idle.
+    Cached briefly so a batch doesn't poll homeai per article."""
+    global _load_choice
+    now = time.monotonic()
+    if _load_choice and now - _load_choice[0] < Config.LLM_LOAD_CHECK_SECONDS:
+        return _load_choice[1]
+    backlog = _writing_backlog()
+    if backlog > Config.LLM_QWEN_MAX_BACKLOG:
+        model, why = "jan", f"backlog {backlog}"
+    elif not _homeai_idle():
+        model, why = "jan", f"backlog {backlog}, homeai busy"
+    else:
+        model, why = "qwen", f"backlog {backlog}, homeai idle"
+    if not _load_choice or _load_choice[1] != model:
+        logger.info("Writing model -> %s (%s)", model, why)
+    _load_choice = (now, model)
+    return model
+
+
 def choose_writing_model(existing: str | None = None) -> str | None:
-    """Callers persist this assignment before I/O; failures never reroll it."""
+    """An explicit model is kept; otherwise pick by load (see load_based_writing_model).
+    Callers that persist the result ask fresh on every attempt, so a retry made after
+    a backlog formed goes to Jan."""
     if not writing_trial_enabled():
         return None
-    return existing if existing in WRITING_MODELS else secrets.choice(WRITING_MODELS)
+    return existing if existing in WRITING_MODELS else load_based_writing_model()
 
 
 def strip_summary_markers(text: str) -> str:

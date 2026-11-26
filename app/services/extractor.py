@@ -10,7 +10,7 @@ from bs4 import BeautifulSoup
 from ..extensions import db
 from ..models import Article, ExtractionRule, Source, Topic, SuggestedTopic
 from ..config import Config
-from .llm import rewrite_article, suggest_topics, choose_writing_model, writing_trial_enabled
+from .llm import rewrite_article, suggest_topics, choose_writing_model
 from .browser import get_html as _browser_get_html, read_cache as _read_cache
 
 logger = logging.getLogger(__name__)
@@ -38,7 +38,7 @@ def extract_article(article: Article) -> bool:
     _MAX_ATTEMPTS = 5
 
     source = article.source
-    writing_model = choose_writing_model(article.summary_model)
+    writing_model = choose_writing_model()
     if writing_model and writing_model != article.summary_model:
         article.summary_model = writing_model
         db.session.commit()  # survive retries/restarts before the long LLM call
@@ -189,13 +189,6 @@ def extract_all_pending(app) -> None:
             .order_by(effective.desc(), Article.id.desc())
             .limit(50).all()
         )
-        if writing_trial_enabled():
-            # Assign every item independently first. Grouping changes only execution
-            # order, never the coin flip; retries retain the stored assignment.
-            for article in articles:
-                article.summary_model = choose_writing_model(article.summary_model)
-            db.session.commit()
-            articles.sort(key=lambda a: a.summary_model != "jan")
         succeeded = 0
         for article in articles:
             if extract_article(article):

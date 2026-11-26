@@ -23,6 +23,7 @@ class TrialHarness(unittest.TestCase):
                            'LLM_NANO_MODEL': 'jan', 'LLM_MODEL': 'legacy', 'TOWN': 'wageningen'}.items():
             self.addCleanup(patch.stopall)
             patch.object(Config, key, value).start()
+        patch.object(llm, '_load_choice', None).start()
         self.client = Mock()
         patch.object(llm, '_get_client', return_value=self.client).start()
         self.client.chat.completions.create.side_effect = self.respond
@@ -55,12 +56,58 @@ class Trial(TrialHarness):
         self.content = '{"title":"Kop","description":"Tekst"}'
         self.assertEqual(llm.describe_story(['A', 'B'], model='qwen'), ('Kop', '✧ Tekst'))
 
-    def test_fresh_assignment_is_random_but_existing_is_reused(self):
-        with patch.object(llm.secrets, 'choice', side_effect=['jan', 'qwen']) as coin:
+    def load(self, backlog, idle):
+        llm._load_choice = None
+        patch.object(llm, '_writing_backlog', return_value=backlog).start()
+        return patch.object(llm, '_homeai_idle', return_value=idle).start()
+
+    def test_backlog_means_jan_without_asking_homeai(self):
+        idle = self.load(Config.LLM_QWEN_MAX_BACKLOG + 1, True)
+        self.assertEqual(llm.choose_writing_model(), 'jan')
+        idle.assert_not_called()
+
+    def test_caught_up_uses_qwen_only_when_homeai_idle(self):
+        self.load(Config.LLM_QWEN_MAX_BACKLOG, False)
+        self.assertEqual(llm.choose_writing_model(), 'jan')
+        self.load(0, True)
+        self.assertEqual(llm.choose_writing_model(), 'qwen')
+
+    def test_explicit_model_is_kept(self):
+        self.load(10_000, False)
+        self.assertEqual(llm.choose_writing_model('qwen'), 'qwen')
+
+    def test_choice_is_cached_briefly(self):
+        idle = self.load(0, True)
+        self.assertEqual(llm.choose_writing_model(), 'qwen')
+        self.assertEqual(llm.choose_writing_model(), 'qwen')
+        self.assertEqual(idle.call_count, 1)
+        with patch.object(Config, 'LLM_LOAD_CHECK_SECONDS', 0):
+            idle.return_value = False
             self.assertEqual(llm.choose_writing_model(), 'jan')
-            self.assertEqual(llm.choose_writing_model(), 'qwen')
-            self.assertEqual(llm.choose_writing_model('jan'), 'jan')
-            self.assertEqual(coin.call_count, 2)
+
+    def test_homeai_queue_parsing(self):
+        quiet = {'gpu': {'llm_waiting': 0, 'drawing': None, 'gpu_reservation': None,
+                         'draining': False, 'llm_errors': {}, 'llm_in_flight': 1}, 'jobs': []}
+        busy = [{'jobs': [{'job_id': 'x'}]}, {'gpu': {'llm_waiting': 2}},
+                {'gpu': {'drawing': 'flux2-klein'}}, {'gpu': {'gpu_reservation': {'owner': 'dubaai'}}},
+                {'gpu': {'draining': True}}, {'gpu': {'llm_errors': {'qwen': 'oom'}}}]
+        def answer(doc):
+            resp = Mock()
+            resp.__enter__ = Mock(return_value=resp)
+            resp.__exit__ = Mock(return_value=False)
+            resp.read = Mock(return_value=json.dumps(doc).encode())
+            return resp
+        with patch.object(Config, '_read_llm_key', return_value='k'), \
+                patch.object(llm.urllib.request, 'urlopen') as urlopen:
+            urlopen.return_value = answer(quiet)
+            self.assertTrue(llm._homeai_idle())
+            self.assertEqual(urlopen.call_args.args[0].full_url, 'http://local/queue')
+            for change in busy:
+                doc = {'gpu': {**quiet['gpu'], **change.get('gpu', {})}, 'jobs': change.get('jobs', [])}
+                urlopen.return_value = answer(doc)
+                self.assertFalse(llm._homeai_idle(), change)
+            urlopen.side_effect = OSError('refused')
+            self.assertFalse(llm._homeai_idle())
 
     def test_other_towns_and_cloud_are_not_in_trial(self):
         for field, value in [('TOWN', 'another-town'), ('LLM_BASE_URL', '')]:
@@ -105,47 +152,47 @@ class Persistence(TrialHarness):
         db.session.commit()
         return article
 
-    def test_assignment_survives_failed_rewrite_and_retry(self):
+    def test_model_is_stored_before_the_call_and_a_retry_rechooses_by_load(self):
         article = self.article(1)
-        with patch.object(llm.secrets, 'choice', return_value='qwen') as coin, \
+        choices = iter(['qwen', 'jan'])
+        with patch.object(llm, 'load_based_writing_model', side_effect=lambda: next(choices)), \
                 patch.object(Config, 'geo_context', return_value={}), \
-                patch.object(extractor, 'rewrite_article', side_effect=[None, ('Kop', '✧ Tekst', 'local', [])]) as rewrite:
+                patch.object(extractor, 'rewrite_article', side_effect=[None, ('Kop', '✦ Tekst', 'local', [])]) as rewrite:
             self.assertFalse(extractor.extract_article(article))
             db.session.expire_all()
             self.assertEqual(db.session.get(Article, article.id).summary_model, 'qwen')
             self.assertTrue(extractor.extract_article(article))
-            self.assertEqual(coin.call_count, 1)
-            self.assertEqual([c.kwargs['model'] for c in rewrite.call_args_list], ['qwen', 'qwen'])
-            self.assertEqual(article.summary, '✧ Tekst')
+            self.assertEqual([c.kwargs['model'] for c in rewrite.call_args_list], ['qwen', 'jan'])
+            self.assertEqual((article.summary, article.summary_model), ('✦ Tekst', 'jan'))
 
-    def test_batch_assigns_before_grouping_without_changing_coin_flips(self):
+    def test_real_backlog_count_ignores_done_and_skipped(self):
+        done, skipped, pending = self.article(1), self.article(2), self.article(3)
+        done.summary, skipped.skip_extraction = 'Klaar', True
+        db.session.commit()
+        self.assertEqual(llm._writing_backlog(), 1)
+
+    def test_batch_keeps_newest_first_order(self):
         for i in range(1, 5):
             self.article(i)
         order = []
-        def extract(article):
-            # A new DB session can read committed assignments before any inference.
-            self.assertIsNotNone(article.summary_model)
-            order.append((article.id, article.summary_model))
-            return False
-        with patch.object(llm.secrets, 'choice', side_effect=['qwen', 'jan', 'qwen', 'jan']), \
-                patch.object(extractor, 'extract_article', side_effect=extract):
+        with patch.object(extractor, 'extract_article', side_effect=lambda a: order.append(a.id) or False):
             extractor.extract_all_pending(self.app)
-        self.assertEqual(order, [(3, 'jan'), (1, 'jan'), (4, 'qwen'), (2, 'qwen')])
+        self.assertEqual(order, [4, 3, 2, 1])
 
-    def test_story_failure_keeps_assignment_for_retry(self):
+    def test_story_records_model_and_rechooses_on_retry(self):
         a, b = self.article(1), self.article(2)
         a.summary, b.summary = '✦ A', '✧ B'
         story = Story(title='Verhaal', articles=[a, b])
         db.session.add(story)
         db.session.commit()
-        with patch.object(llm.secrets, 'choice', return_value='jan') as coin, \
+        choices = iter(['qwen', 'jan'])
+        with patch.object(llm, 'load_based_writing_model', side_effect=lambda: next(choices)), \
                 patch.object(llm, 'describe_story', side_effect=[None, ('Titel', '✦ Tekst')]) as write:
             self.assertFalse(clustering.generate_story_description(story))
-            self.assertEqual(story.description_model, 'jan')
+            self.assertEqual(story.description_model, 'qwen')
             self.assertTrue(clustering.generate_story_description(story))
-            self.assertEqual(coin.call_count, 1)
-            self.assertEqual(story.description, '✦ Tekst')
-            self.assertEqual([c.kwargs['model'] for c in write.call_args_list], ['jan', 'jan'])
+            self.assertEqual((story.description, story.description_model), ('✦ Tekst', 'jan'))
+            self.assertEqual([c.kwargs['model'] for c in write.call_args_list], ['qwen', 'jan'])
 
 
 class Migration(unittest.TestCase):

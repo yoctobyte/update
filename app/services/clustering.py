@@ -158,7 +158,7 @@ def generate_story_description(story: Story) -> bool:
     if len(summaries) < 2:
         return False
 
-    model = choose_writing_model(story.description_model)
+    model = choose_writing_model()
     if model and model != story.description_model:
         story.description_model = model
         db.session.commit()

@@ -552,7 +552,7 @@ def story_summarize(story_id):
     if len(texts) < 2:
         flash("Minimaal 2 artikelen met tekst nodig voor samenvatting.", "error")
         return redirect(url_for("admin.story_edit", story_id=story_id))
-    model = llm.choose_writing_model(story.description_model)
+    model = llm.choose_writing_model()
     if model and model != story.description_model:
         story.description_model = model
         db.session.commit()
