@@ -225,6 +225,47 @@ def _reuse_identical(article: Article, source: Source) -> bool:
     return True
 
 
+def _extract_batch(app, articles: list, workers: int) -> int:
+    """Extract a batch, `workers` articles at a time; returns how many succeeded.
+
+    With several LLM workers behind LLM_BASE_URL (the schinkel household bridge spreads calls
+    over borg/olaf/sea), one article at a time leaves all but one idle. Each thread gets its
+    own app context and session and loads its article by id. The first LLMUnavailable stops
+    new starts; articles already running finish (their attempts are refunded the same way),
+    and the exception is re-raised once the pool is drained."""
+    if workers <= 1:
+        return sum(1 for article in articles if extract_article(article))
+
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    ids = [a.id for a in articles]
+    stop = threading.Event()
+    outage: list[LLMUnavailable] = []
+
+    def one(article_id: int) -> bool:
+        if stop.is_set():
+            return False
+        with app.app_context():
+            try:
+                article = db.session.get(Article, article_id)
+                if article is None or article.summary is not None or article.skip_extraction:
+                    return False
+                return bool(extract_article(article))
+            except LLMUnavailable as exc:
+                stop.set()
+                outage.append(exc)
+                return False
+            finally:
+                db.session.remove()
+
+    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="extract") as pool:
+        succeeded = sum(pool.map(one, ids))
+    if outage:
+        raise outage[0]
+    return succeeded
+
+
 def extract_all_pending(app) -> None:
     """
     Extract/upgrade text for articles that need it. Called from scheduler.
@@ -255,11 +296,8 @@ def extract_all_pending(app) -> None:
             .order_by(effective.desc(), Article.id.desc())
             .limit(50).all()
         )
-        succeeded = 0
         try:
-            for article in articles:
-                if extract_article(article):
-                    succeeded += 1
+            succeeded = _extract_batch(app, articles, max(1, Config.EXTRACT_WORKERS))
         except LLMUnavailable as exc:
             logger.warning("extract_all_pending: LLM server became unreachable at %s; "
                            "attempt refunded, batch stopped", exc)

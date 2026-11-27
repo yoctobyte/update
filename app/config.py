@@ -93,6 +93,9 @@ class Config:
     LLM_LOAD_CHECK_SECONDS: float = float(os.environ.get("LLM_LOAD_CHECK_SECONDS", "30"))
     LLM_NANO_MODEL: str = os.environ.get("LLM_NANO_MODEL", "jan")
     LLM_TIMEOUT: float = float(os.environ.get("LLM_TIMEOUT", "600"))
+    # Articles extracted in parallel per batch: one per LLM worker behind LLM_BASE_URL
+    # (1 = one at a time, as before).
+    EXTRACT_WORKERS: int = int(os.environ.get("EXTRACT_WORKERS", "1"))
 
     # Key for LLM_BASE_URL — from env, else ~/.config/lokaalnieuws/llm_api_key
     @classmethod
