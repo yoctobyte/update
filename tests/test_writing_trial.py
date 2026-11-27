@@ -175,7 +175,8 @@ class Persistence(TrialHarness):
         for i in range(1, 5):
             self.article(i)
         order = []
-        with patch.object(extractor, 'extract_article', side_effect=lambda a: order.append(a.id) or False):
+        with patch.object(extractor, 'llm_reachable', return_value=True), \
+                patch.object(extractor, 'extract_article', side_effect=lambda a: order.append(a.id) or False):
             extractor.extract_all_pending(self.app)
         self.assertEqual(order, [4, 3, 2, 1])
 

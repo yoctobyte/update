@@ -239,6 +239,18 @@ git merge --no-ff dev
 ```
 
 
+## An LLM outage does not burn extract attempts (2026-11-27)
+
+homeai can be parked on purpose (dubaai's voice cloning takes the whole GPU;
+2026-11-26 13:43 to at least 11-27). Before this fix every refused connection
+counted as one of an article's 5 attempts, so ~1,380 articles were given up
+(`skip_extraction`) in one night; they were reset afterwards. Now `_call` records per
+thread whether its last failure was the server (connection error, timeout, 503);
+`extract_all_pending` skips its run when `/health` doesn't answer, and an outage
+mid-batch refunds the attempt and stops the batch (`LLMUnavailable`). Parse
+failures and other request errors still count. Other LLM jobs (tags, frontpage,
+events, stories) don't count attempts and simply retry later.
+
 ## Identical articles reuse one summary (2026-11-27)
 
 Ingest dedupes per feed (`_url_hash(url, source.id)`), so one item in several

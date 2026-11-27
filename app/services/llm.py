@@ -2,6 +2,7 @@
 import json
 import logging
 import re
+import threading
 import time
 import urllib.request
 
@@ -22,6 +23,31 @@ def writing_trial_enabled() -> bool:
 
 
 _load_choice: tuple[float, str] | None = None
+_tls = threading.local()
+
+
+def _is_unreachable(exc: Exception) -> bool:
+    """The server, not the request, is the problem: connection refused/reset,
+    client timeout, or homeai's 503 while it drains or holds callers."""
+    from openai import APIConnectionError  # APITimeoutError is a subclass
+    return isinstance(exc, APIConnectionError) or getattr(exc, "status_code", None) == 503
+
+
+def last_call_unreachable() -> bool:
+    """True if this thread's last _call failed because the LLM server was unreachable."""
+    return getattr(_tls, "unreachable", False)
+
+
+def llm_reachable() -> bool:
+    """Cheap pre-flight for batch jobs. Always True for the cloud API."""
+    if not Config.LLM_BASE_URL:
+        return True
+    root = Config.LLM_BASE_URL.rstrip("/").removesuffix("/v1")
+    try:
+        with urllib.request.urlopen(root + "/health", timeout=5) as resp:
+            return resp.status == 200
+    except Exception:
+        return False
 
 
 def _writing_backlog() -> int:
@@ -168,6 +194,7 @@ def _call(messages: list[dict], model: str, max_tokens: int = 500, *, task: str 
             m["content"][:120].replace("\n", " ") for m in messages if isinstance(m.get("content"), str)
         )
         logger.info("LLM → [%s] %s", model, prompt_preview)
+    _tls.unreachable = False
     for attempt in range(3):
         try:
             response = client.chat.completions.create(
@@ -181,8 +208,10 @@ def _call(messages: list[dict], model: str, max_tokens: int = 500, *, task: str 
             result = response.choices[0].message.content.strip()
             if _is_verbose():
                 logger.info("LLM ← %s", result[:200].replace("\n", " "))
+            _tls.unreachable = False
             return result
         except Exception as exc:
+            _tls.unreachable = _is_unreachable(exc)
             # 400 Bad Request is a deterministic client error — retrying the same
             # payload won't help.  Log at ERROR level and bail immediately.
             status = getattr(exc, "status_code", None)

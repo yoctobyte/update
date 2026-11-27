@@ -10,13 +10,25 @@ from bs4 import BeautifulSoup
 from ..extensions import db
 from ..models import Article, ExtractionRule, Source, Topic, SuggestedTopic
 from ..config import Config
-from .llm import rewrite_article, suggest_topics, choose_writing_model
+from .llm import (rewrite_article, suggest_topics, choose_writing_model,
+                  last_call_unreachable, llm_reachable)
 from .browser import get_html as _browser_get_html, read_cache as _read_cache
 
 logger = logging.getLogger(__name__)
 
 REQUEST_TIMEOUT = 15
 REQUEST_HEADERS = {"User-Agent": "LokaalNieuws/1.0 (local news aggregator)"}
+
+
+class LLMUnavailable(Exception):
+    """The LLM server could not be reached; the attempt was not counted."""
+
+
+def _give_back_attempt(article: Article) -> None:
+    # An outage is not the article's fault: refund the attempt, stop the batch.
+    article.extract_attempts = max(0, (article.extract_attempts or 0) - 1)
+    db.session.commit()
+    raise LLMUnavailable(article.url)
 
 
 # ── Public API ────────────────────────────────────────────────────────────────
@@ -82,6 +94,8 @@ def extract_article(article: Article) -> bool:
             _apply_topic_labels(article, topic_labels)
             db.session.commit()
             return True
+        if last_call_unreachable():
+            _give_back_attempt(article)
         return False
 
     # ── All other types: fetch URL and apply content rule ─────────────────────
@@ -131,6 +145,8 @@ def extract_article(article: Article) -> bool:
                     db.session.commit()
                 return True
             result = rewrite_article(article.title, article.extracted_text, geo_ctx, existing_topic_names, model=writing_model)
+            if not result and last_call_unreachable():
+                _give_back_attempt(article)
             if result:
                 new_title, summary, geo_scope, topic_labels = result
                 article.title = new_title
@@ -223,6 +239,9 @@ def extract_all_pending(app) -> None:
     from ..extensions import scheduler
 
     with app.app_context():
+        if not llm_reachable():
+            logger.warning("extract_all_pending: LLM server unreachable, skipping this run")
+            return
         # Newest first, so today's news is summarised before any backlog.
         # min() caps future-dated published_at at created_at, so a bogus date
         # can't pin the head of the queue. Articles that keep failing drop out
@@ -237,9 +256,14 @@ def extract_all_pending(app) -> None:
             .limit(50).all()
         )
         succeeded = 0
-        for article in articles:
-            if extract_article(article):
-                succeeded += 1
+        try:
+            for article in articles:
+                if extract_article(article):
+                    succeeded += 1
+        except LLMUnavailable as exc:
+            logger.warning("extract_all_pending: LLM server became unreachable at %s; "
+                           "attempt refunded, batch stopped", exc)
+            return
 
         if len(articles) == 50:
             if succeeded == 0:
