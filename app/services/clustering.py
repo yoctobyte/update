@@ -1,6 +1,8 @@
 """Story clustering: auto-merge or suggest based on embedding similarity."""
+import fcntl
 import logging
 import struct
+from contextlib import contextmanager
 from datetime import datetime, timezone, timedelta
 
 from ..extensions import db
@@ -22,8 +24,48 @@ def _pack_embedding(raw_bytes: bytes) -> bytes:
     return struct.pack(f"{n}f", *floats)
 
 
+def _lock_path():
+    return Config.DATA_ROOT / Config.TOWN / "clustering.lock"
+
+
+@contextmanager
+def _single_run():
+    """Yield True when this process holds the clustering lock, False when another run has it.
+
+    Two runs (the cluster_stories job and the clustering after a fetch round, or the CLI)
+    used to work through the same candidate list at once: each created a new story for the
+    same article, or both merged it into one story (UNIQUE article_stories). The lock is a
+    file lock, so it also covers separate processes."""
+    with open(_lock_path(), "a") as fh:
+        try:
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            fcntl.flock(fh, fcntl.LOCK_UN)
+
+
+def _has_story(article_id: int) -> bool:
+    return db.session.query(article_stories.c.article_id).filter(
+        article_stories.c.article_id == article_id).first() is not None
+
+
 def cluster_new_articles(app) -> None:
-    """Process articles that have embeddings but no story assignment. Called from scheduler."""
+    """Process articles that have embeddings but no story assignment. Called from scheduler.
+
+    Only one run at a time; a run that finds another in progress skips its turn, and the
+    next round picks up what is left."""
+    with _single_run() as mine:
+        if not mine:
+            logger.info("Clustering already running elsewhere, skipping this run")
+            return
+        _cluster_new_articles(app)
+
+
+def _cluster_new_articles(app) -> None:
     with app.app_context():
         lookback = datetime.now(timezone.utc) - timedelta(days=Config.CLUSTER_LOOKBACK_DAYS)
 
@@ -39,6 +81,10 @@ def cluster_new_articles(app) -> None:
         )
 
         for article in candidates:
+            # The list is made once and a run can take minutes (story descriptions call the
+            # LLM); skip an article that got a story meanwhile, e.g. by an editor.
+            if _has_story(article.id):
+                continue
             _process_article(article, lookback)
 
 
