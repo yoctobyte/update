@@ -239,6 +239,23 @@ git merge --no-ff dev
 ```
 
 
+## Identical articles reuse one summary (2026-11-27)
+
+Ingest dedupes per feed (`_url_hash(url, source.id)`), so one item in several
+feeds (NRC Nieuws + Snel nieuws, NOS algemeen + binnenland, AD Arnhem +
+Gelderlander) became several rows, each rewritten by the LLM. On 2026-11-26 the
+22,274-row backlog held only 11,638 distinct URLs and 8,847 distinct texts.
+
+`extractor._reuse_identical` now hashes the exact rewrite input (original title +
+text, whitespace collapsed) into `articles.input_hash` (migration 0027, indexed)
+and commits it before the LLM call. If another article with the same hash already
+has a summary, it copies title, summary, summary_model, geo_scope and topics and
+makes no call; no extract attempt is counted. A trusted-local donor (forced "local")
+never donates to a non-local source. Not covered: rows summarised before 0027
+(their original title is overwritten, no backfill possible), the same URL with a
+different text (RSS snippet vs full-text fetch), and near-duplicates. Look for
+`Reused summary of article` in the scheduler log.
+
 ## Wageningen writing trial (2026-11-22)
 
 With `LLM_BASE_URL` pointing at homeai and `LLM_AB_ENABLED=1`, Wageningen uses

@@ -50,6 +50,8 @@ def extract_article(article: Article) -> bool:
             article.skip_extraction = True
             db.session.commit()
             return False
+        if _reuse_identical(article, source):
+            return True
 
         article.extract_attempts = (article.extract_attempts or 0) + 1
         if article.extract_attempts >= _MAX_ATTEMPTS:
@@ -123,6 +125,11 @@ def extract_article(article: Article) -> bool:
         if text and len(text.strip()) > 50:
             article.extracted_text = text.strip()
             article.short_text = text.strip()[:300]
+            if _reuse_identical(article, source):
+                if rule.scope == "once":
+                    rule.valid_until = db.func.now()
+                    db.session.commit()
+                return True
             result = rewrite_article(article.title, article.extracted_text, geo_ctx, existing_topic_names, model=writing_model)
             if result:
                 new_title, summary, geo_scope, topic_labels = result
@@ -160,6 +167,46 @@ def extract_article(article: Article) -> bool:
         db.session.commit()
 
     return False
+
+
+def input_hash(title: str | None, text: str | None) -> str:
+    norm = lambda s: " ".join((s or "").split())
+    return hashlib.sha256(f"{norm(title)}\n{norm(text)}".encode()).hexdigest()
+
+
+def _reuse_identical(article: Article, source: Source) -> bool:
+    """Record the rewrite input's hash; if another article with the same input
+    already has a summary, copy its result instead of calling the LLM.
+
+    Same feed item in several feeds (NRC Nieuws + Snel nieuws, NOS algemeen +
+    binnenland) or the same agency copy under two outlets gives the same title and
+    text, so the LLM call would be redundant. Commits either way, so the hash is
+    stored before the LLM call and the article can serve as a donor afterwards.
+    """
+    article.input_hash = input_hash(article.title, article.extracted_text)
+    donors = (
+        Article.query.join(Source, Article.source_id == Source.id)
+        .filter(Article.input_hash == article.input_hash,
+                Article.summary.isnot(None), Article.id != article.id)
+    )
+    if not source.trusted_local:
+        # A trusted-local donor's geo_scope is forced "local", not a verdict on the
+        # text, so it can't stand in for the LLM's verdict here.
+        donors = donors.filter(Source.trusted_local == False)  # noqa: E712
+    donor = donors.order_by(Article.id.desc()).first()
+    if donor is None:
+        db.session.commit()
+        return False
+    article.title = donor.title
+    article.summary = donor.summary
+    article.summary_model = donor.summary_model
+    article.geo_scope = "local" if source.trusted_local else donor.geo_scope
+    for topic in donor.topics:
+        if topic not in article.topics:
+            article.topics.append(topic)
+    db.session.commit()
+    logger.info("Reused summary of article %d for %d (identical input)", donor.id, article.id)
+    return True
 
 
 def extract_all_pending(app) -> None:

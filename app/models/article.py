@@ -26,6 +26,9 @@ class Article(db.Model):
     skip_extraction  = db.Column(db.Boolean, nullable=False, default=False, index=True)  # ix: extract queue scan
     # frontpage worthiness: NULL=not evaluated, True=worthy, False=not worthy (LLM verdict)
     frontpage_worthy = db.Column(db.Boolean, nullable=True)
+    # SHA-256 of the exact rewrite input (original title + text, whitespace collapsed),
+    # set before the LLM call. Same input elsewhere with a summary = reuse, no call.
+    input_hash = db.Column(db.String(64), nullable=True, index=True)
 
     __table_args__ = (
         # Composite index for main listing: WHERE geo_scope=? AND summary IS NOT NULL ORDER BY published_at DESC
