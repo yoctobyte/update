@@ -423,7 +423,7 @@ def article_detail_redirect(article_id):
     if is_blocked(article):
         return render_template("main/article_410.html"), 410
     return redirect(
-        url_for("main.article_detail", article_id=article_id, slug=slugify(article.title or "")),
+        url_for("main.article_detail", article_id=article_id, slug=slugify(article.title or "") if article.summary else "artikel"),
         301,
     )
 
@@ -737,6 +737,10 @@ def redactie_detail(story_id, slug=None):
         key=lambda a: a.published_at or a.created_at,
         reverse=True,
     )
+    if not articles:
+        abort(404)
+    # Until it has a description, a story carries the outlet's own headline: show ours.
+    story_title = story.title if story.description else articles[0].title
     sources_by_url = _sources_by_url(articles)
 
     # Related stories and similar articles — use the most recent article as proxy
@@ -768,6 +772,7 @@ def redactie_detail(story_id, slug=None):
     return render_template(
         "main/story_detail.html",
         story=story,
+        story_title=story_title,
         articles=articles,
         sources_by_url=sources_by_url,
         related_stories=related_stories,

@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}{{ story.title }}{% endblock %}
+{% block title %}{{ story_title }}{% endblock %}
 {% block content %}
 <div class="story-detail">
-  <h1>{{ story.title }}</h1>
+  <h1>{{ story_title }}</h1>
 
   {% if story.topics %}
     <div class="story-topics">
@@ -31,8 +31,8 @@
           {% endif %}
         </div>
         <h3><a href="{{ article.url }}" target="_blank" rel="noopener">{{ article.title }}</a></h3>
-        {% if article.short_text %}
-          <p class="article-snippet">{{ article.short_text }}</p>
+        {% if article.summary %}
+          <p class="article-snippet">{{ article.summary }}</p>
         {% endif %}
       </article>
     {% endfor %}

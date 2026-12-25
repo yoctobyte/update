@@ -112,6 +112,30 @@ class Takedown(unittest.TestCase):
         rewrite.assert_not_called()
         self.assertTrue(a.skip_extraction)
 
+    def test_blocked_text_cannot_be_stored_by_any_code(self):
+        a = self.article(title="Kop", text="Gewone tekst")
+        story = a.stories[0]
+        takedown.add_rule("words", "Testnaam")
+        db.session.commit()
+        a.summary = "Testnaam is terug"
+        story.description, story.status = "Over Testnaam", "active"
+        db.session.commit()
+        self.assertEqual((a.summary, a.skip_extraction), (None, True))
+        self.assertEqual((story.title, story.description, story.status), ("Verhaal", None, "suggested"))
+
+    def test_story_page_shows_our_headline_and_never_the_raw_text(self):
+        a = self.article(title="Onze kop", text="Ruwe brontekst")
+        a.stories[0].title = "Kop van de omroep"
+        db.session.commit()
+        client, sid = self.app.test_client(), a.stories[0].id
+        with patch("app.services.clustering.find_similar_articles", return_value=[]):
+            self.assertEqual(client.get(f"/redactie/verhaal/{sid}").status_code, 200)
+        self.assertEqual(self.render.call_args.kwargs["story_title"], "Onze kop")
+        a.summary = None
+        db.session.commit()
+        self.assertEqual(client.get(f"/redactie/verhaal/{sid}").status_code, 404)
+        self.assertTrue(client.get(f"/nieuws/{a.id}").location.endswith("/artikel"))
+
     def test_pages_answer_410(self):
         a = self.article()
         takedown.add_rule("url", "omroep.test/nieuws/123/")

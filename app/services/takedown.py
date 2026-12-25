@@ -12,9 +12,11 @@ import os
 import re
 from datetime import datetime, timezone
 
+from sqlalchemy import event
+
 from ..config import Config
 from ..extensions import db
-from ..models import Article, FrontpageItem, NewsLaneItem, StoryMergeLog, TakedownRule
+from ..models import Article, FrontpageItem, NewsLaneItem, Story, StoryMergeLog, TakedownRule
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +36,22 @@ def matching_rule(url: str | None, *texts: str | None) -> TakedownRule | None:
 
 def is_blocked(article: Article) -> bool:
     return matching_rule(article.url, article.title, article.extracted_text, article.summary) is not None
+
+
+@event.listens_for(db.session, "before_flush")
+def _never_store_blocked_text(session, _context, _instances) -> None:
+    """Hard stop: text that matches a takedown rule is not stored as publishable,
+    whichever code (rewrite, reuse, story description, admin) wrote it."""
+    changed = [o for o in session.new.union(session.dirty) if isinstance(o, (Article, Story))]
+    for obj in changed:
+        if isinstance(obj, Article):
+            if obj.summary is not None and matching_rule(obj.url, obj.title, obj.summary):
+                obj.summary, obj.skip_extraction = None, True
+                logger.warning("Blocked publication of article %s (takedown rule)", obj.id)
+        elif matching_rule(None, obj.title, obj.description, obj.further_reading):
+            obj.title, obj.description, obj.further_reading = "Verhaal", None, None
+            obj.status = "suggested"
+            logger.warning("Blocked publication of story %s (takedown rule)", obj.id)
 
 
 def add_rule(kind: str, pattern: str, reason: str | None = None) -> TakedownRule:

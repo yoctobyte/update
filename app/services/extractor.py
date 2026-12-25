@@ -12,6 +12,7 @@ from ..models import Article, ExtractionRule, Source, Topic, SuggestedTopic
 from ..config import Config
 from .llm import (rewrite_article, suggest_topics, choose_writing_model,
                   last_call_unreachable, llm_reachable)
+from . import privacy
 from .takedown import is_blocked
 from .browser import get_html as _browser_get_html, read_cache as _read_cache
 
@@ -225,6 +226,10 @@ def _reuse_identical(article: Article, source: Source) -> bool:
         # text, so it can't stand in for the LLM's verdict here.
         donors = donors.filter(Source.trusted_local == False)  # noqa: E712
     donor = donors.order_by(Article.id.desc()).first()
+    if donor is not None:
+        source_text, draft = f"{article.title}\n{article.extracted_text}", f"{donor.title}\n{donor.summary}"
+        if privacy.is_sensitive(source_text, draft) and privacy.problems(source_text, draft):
+            donor = None  # written before the privacy rules: have it written again
     if donor is None:
         db.session.commit()
         return False
