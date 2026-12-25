@@ -341,4 +341,5 @@ def register_jobs(scheduler, app) -> None:
     )
     logger.info("Scheduler jobs registered: %d jobs", len(scheduler.get_jobs()))
     for job in scheduler.get_jobs():
-        logger.info("  %-25s  next: %s", job.id, job.next_run_time)
+        logger.info("  %-25s  next: %s", job.id,
+                    getattr(job, "next_run_time", None) or job.trigger)  # a cron job has no time before start()
