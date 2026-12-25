@@ -65,7 +65,22 @@ Er is geen functionaris voor gegevensbescherming (FG) aangesteld. De verwerkings
 
 ---
 
-### 4. Serverlogboeken
+### 4. Verwijderde en herschreven artikelen
+
+| Veld | Inhoud |
+|---|---|
+| **Doel** | Aantonen hoe een verzoek is afgehandeld, juridische aanspraken, een vergissing herstellen; voorkomen dat een verwijderd artikel terugkomt |
+| **Rechtsgrond** | Gerechtvaardigd belang (AVG art. 6 lid 1 sub f; zie ook art. 17 lid 3 sub e) |
+| **Categorieën betrokkenen** | Personen die in een verwijderd of herschreven artikel voorkomen |
+| **Categorieën persoonsgegevens** | Oorspronkelijke tekst, soms met namen en gegevens over strafzaken; blokkeerregels (deel van een URL, soms een naam) |
+| **Ontvangers** | Geen. Niet openbaar, uitsluitend toegankelijk voor de beheerder. |
+| **Doorgifte buiten EER** | Geen |
+| **Bewaartermijn** | Kopieën: 2 jaar, automatisch verwijderd. Blokkeerregels: zolang de blokkering nodig is. |
+| **Technische maatregel** | Bestanden met permissies `600` buiten de webmap |
+
+---
+
+### 5. Serverlogboeken
 
 | Veld | Inhoud |
 |---|---|
@@ -77,6 +92,12 @@ Er is geen functionaris voor gegevensbescherming (FG) aangesteld. De verwerkings
 | **Doorgifte buiten EER** | Geen |
 | **Bewaartermijn** | 90 dagen — geregeld via logrotate op het besturingssysteem (buiten de applicatie) |
 | **Technische maatregel** | Logbestanden op eigen hardware in Nederland; niet gekoppeld aan andere gegevens |
+
+---
+
+## Reservekopieën
+
+Reservekopieën kunnen gegevens bevatten waarvan de bewaartermijn is verstreken. Dat is niet te vermijden. Zij worden alleen gebruikt voor herstel; na herstel verwijdert de dagelijkse purge-job wat over de termijn is, en worden verwijderingen van na de kopie opnieuw uitgevoerd.
 
 ---
 
@@ -111,4 +132,4 @@ Betrokkenen kunnen hun rechten uitoefenen via `/verzoek-verwijdering` of het con
 | Datum | Wijziging |
 |---|---|
 | 2026-03-29 | Initiële versie opgesteld |
-
+| 2026-12-25 | Bewaartermijn van verwijderde en herschreven artikelen, reservekopieën |

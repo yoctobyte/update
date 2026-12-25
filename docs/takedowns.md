@@ -56,3 +56,10 @@ serving the old copy of a hidden page.
 5. Answer the sender: what was done, and that Google needs some time.
 
 Never put names from a request in code, commits or this repository (it is on GitHub).
+
+## Keeping and deleting
+
+We keep requests and the originals of removed texts for legal purposes, and delete them by
+themselves after two years (`app/services/retention.py`, daily at 06:30). Block rules stay.
+Backups can hold data longer. After restoring one, repeat every takedown that is newer than
+the backup: both the article and its block rule come back in their old state.

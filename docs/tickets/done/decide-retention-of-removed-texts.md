@@ -1,7 +1,6 @@
 # Delete private copies of removed texts after 90 days, and switch the purge job on
 
 - Opened: 2026-12-25
-- Waits for: René
 
 Keeping something removed means remembering what it was. That is fair for the block rules
 (`takedown_rules`) and for the requests (2 years, see `/privacy`). It is weaker for two files
@@ -23,3 +22,7 @@ both, and `docs/verwerkingsregister.md` names the period.
 
 ## Log
 - 2026-12-25: opened from a conversation with René. Nothing changed yet.
+- 2026-12-25: decided by René: keep the data for legal purposes, schedule its deletion at the
+  end of that period, and say that backups may still hold it. So not 90 days but the 2 years
+  already promised for the requests. Built in `app/services/retention.py`; first run
+  1 January 2027. Checked with `tests/test_retention.py`.

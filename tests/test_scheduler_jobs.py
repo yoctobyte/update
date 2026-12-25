@@ -19,8 +19,9 @@ class Register(unittest.TestCase):
         self.assertIn("privacy_cleanup", jobs)
         self.assertIn("removal_requests", jobs)
         self.assertEqual((jobs["privacy_cleanup"].next_run_time.hour, jobs["privacy_cleanup"].next_run_time.minute), (1, 10))
-        # purge_old_records is registered paused (next_run_time=None): known, still to be decided.
-        self.assertEqual([i for i, job in jobs.items() if not job.next_run_time], ["purge_old_records"])
+        purge = jobs["purge_old_records"].next_run_time
+        self.assertEqual((purge.hour, purge.minute), (6, 30))
+        self.assertEqual([i for i, job in jobs.items() if not job.next_run_time], [])  # none paused by accident
 
 
 if __name__ == "__main__":
