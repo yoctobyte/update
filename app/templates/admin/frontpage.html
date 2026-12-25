@@ -7,11 +7,13 @@
 {# ── Status banner ── #}
 <div class="card mb-2">
   <h2>Status</h2>
-  {% set view_labels = {'uitgelicht': 'Uitgelicht', 'vandaag': 'Vandaag', 'week': 'Week', 'lokaal': 'Lokaal nieuws'} %}
+  {% set view_labels = {'editie': 'Nieuwe voorpagina', 'uitgelicht': 'Uitgelicht', 'vandaag': 'Vandaag', 'week': 'Week', 'lokaal': 'Lokaal nieuws'} %}
   <p class="{{ 'status-ok' if homepage_view != 'lokaal' else 'status-warn' }}">
     Homepage <code>/</code> staat op <strong>{{ view_labels.get(homepage_view, homepage_view) }}</strong>.
   </p>
   <div class="btn-group">
+    <a href="{{ url_for('edition.frontpage') }}" class="btn">Nieuwe voorpagina bekijken</a>
+    <a href="{{ url_for('main.klassiek') }}" class="btn">Klassieke weergave bekijken</a>
     <a href="{{ url_for('admin.frontpage_preview') }}" class="btn">Uitgelicht preview</a>
     <a href="{{ url_for('admin.news_lanes') }}" class="btn">Vandaag/Week beheer</a>
   </div>
@@ -19,7 +21,8 @@
 
 <div class="card mb-2">
   <h2>Homepage</h2>
-  <p>Kies welke hoofdweergave op <code>/</code> moet landen. De route <code>/uitgelicht</code> blijft stabiel beschikbaar.</p>
+  <p>Kies welke hoofdweergave op <code>/</code> moet landen. De route <code>/uitgelicht</code> blijft stabiel beschikbaar.
+     Bij "Nieuwe voorpagina" blijft de vorige keuze voor lezers bereikbaar als klassieke weergave. Een wijziging is binnen een paar minuten overal te zien.</p>
   <form method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="action" value="save_homepage_view">

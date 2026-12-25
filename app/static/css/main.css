@@ -1751,3 +1751,8 @@ html.mobile-ui.menu-open .util-btn           { height: 28px; min-width: 28px; fo
 [data-density="condensed"] .article-card.density-expanded .rest-of-snippet {
   display: inline;
 }
+
+/* From the classic layout to the new edition */
+.weergave-link { margin: 0; padding: .4rem 2rem 0; font-family: system-ui, sans-serif; font-size: .8rem; color: var(--c-text-muted); }
+.weergave-link a { color: inherit; text-decoration: underline; }
+body.admin .weergave-link { display: none; }

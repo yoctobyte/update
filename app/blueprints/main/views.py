@@ -1,7 +1,7 @@
 import json
 import re
 import unicodedata
-from flask import render_template, request, abort, redirect, url_for, flash, current_app, send_file, Response
+from flask import make_response, render_template, request, abort, redirect, url_for, flash, current_app, send_file, Response
 from . import bp
 from ...models import Article, Story, Event, RedactieEvent, Topic, Opinion, ContactMessage, Source, RedactionalPost
 from ...extensions import db, limiter
@@ -323,14 +323,30 @@ def lokaal_redirect():
 
 @bp.route("/")
 def index():
-    """Root: dispatch to the configured main public view."""
+    """Root: the new edition or the classic layout, as chosen in the admin."""
+    from ...services.frontpage import edition_is_home
+    if edition_is_home():
+        from ..edition.views import section_view
+        return section_view()
+    return _classic_response()
+
+
+@bp.route("/klassiek")
+def klassiek():
+    """The classic home page at its own address, whatever "/" shows."""
+    response = make_response(_classic_response())
+    response.headers["X-Robots-Tag"] = "noindex, follow"  # same content as other pages
+    return response
+
+
+def _classic_response():
     from ...services.frontpage import (
         HOMEPAGE_VIEW_UITGELICHT,
         HOMEPAGE_VIEW_VANDAAG,
         HOMEPAGE_VIEW_WEEK,
-        get_homepage_view,
+        get_classic_view,
     )
-    view = get_homepage_view()
+    view = get_classic_view()
     if view == HOMEPAGE_VIEW_UITGELICHT:
         return _uitgelicht_response()
     if view == HOMEPAGE_VIEW_VANDAAG:
@@ -1237,6 +1253,10 @@ def sitemap_xml():
         ("/privacy",                "yearly",  "0.2"),
         ("/zoeken",        "weekly",  "0.4"),
     ]
+    from ...services.frontpage import edition_is_home
+    if edition_is_home():
+        from ...services.editorial import RUBRICS
+        static_pages += [(f"/{slug}", "daily", "0.8") for slug, _, _ in RUBRICS] + [("/actueel", "daily", "0.8")]
     for path, freq, pri in static_pages:
         urls.append((escape(site_url + path), now_iso, freq, pri))
 

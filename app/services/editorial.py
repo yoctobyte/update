@@ -6,17 +6,18 @@ are untouched. Categories are many-to-many; geographic scope stays independent.
 import fcntl
 import json
 import logging
+import math
 import re
 import unicodedata
 from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy.orm import joinedload, selectinload
+from sqlalchemy.orm import load_only, selectinload
 
 from ..config import Config
 from ..extensions import db
-from ..models import Article, Story, article_stories, ArticleCategory, EditorialClassification, EditionTopic, article_edition_topics
+from ..models import Article, Source, Story, article_stories, ArticleCategory, EditorialClassification, EditionTopic, article_edition_topics
 from . import llm
 
 logger = logging.getLogger(__name__)
@@ -214,10 +215,15 @@ def classify_pending(app, limit=48, workers=1, article_ids=None):
 
 
 def recent_articles(category=None, area='alles', limit=360, topic=None):
-    """Indexed category lookups; eager-load only the card's small dependencies."""
+    """Newest articles for the cards, one per URL and per active story.
+
+    Ids first, then only what a card shows; texts and embeddings stay on disk.
+    Every article gets `coverage`: how many sources report on the same story.
+    """
     cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=14)
     effective = db.func.coalesce(db.func.min(Article.published_at, Article.created_at), Article.created_at)
-    query = Article.query.filter(Article.summary.isnot(None), Article.created_at >= cutoff, effective >= cutoff)
+    query = db.session.query(Article.id, Article.url).filter(
+        Article.summary.isnot(None), Article.created_at >= cutoff, effective >= cutoff)
     if category:
         query = query.join(ArticleCategory).filter(ArticleCategory.category == category)
     else:
@@ -227,43 +233,132 @@ def recent_articles(category=None, area='alles', limit=360, topic=None):
     scopes = AREAS[area][1]
     if scopes:
         query = query.filter(Article.geo_scope.in_(scopes))
-    articles = (query.options(joinedload(Article.source), selectinload(Article.edition_categories), selectinload(Article.edition_topics))
-                .order_by(effective.desc(), Article.id.desc()).limit(limit).all())
+    rows = query.order_by(effective.desc(), Article.id.desc()).limit(limit).all()
+    if not rows:
+        return []
     # Collapse active story siblings and URL duplicates within this bounded pool.
-    memberships = db.session.execute(db.select(article_stories.c.article_id, article_stories.c.story_id)
-        .join(Story, Story.id == article_stories.c.story_id)
-        .where(article_stories.c.article_id.in_([a.id for a in articles]), Story.status == 'active')).all() if articles else []
+    # Two queries on purpose: as one join SQLite starts from all 31,000 active stories
+    # and tries every article for each of them, which took 3.5 seconds.
+    memberships = db.session.execute(
+        db.select(article_stories.c.article_id, article_stories.c.story_id)
+        .where(article_stories.c.article_id.in_([r.id for r in rows]))).all()
+    active = {i for i, status in db.session.query(Story.id, Story.status)
+              .filter(Story.id.in_({m.story_id for m in memberships})) if status == 'active'}
     stories = {}
     for article_id, story_id in memberships:
-        stories.setdefault(article_id, set()).add(story_id)
-    seen_urls, seen_stories, result = set(), set(), []
-    for article in articles:
-        related = stories.get(article.id, set())
-        if article.url in seen_urls or related & seen_stories:
+        if story_id in active:
+            stories.setdefault(article_id, set()).add(story_id)
+    seen_urls, seen_stories, chosen = set(), set(), []
+    for row in rows:
+        related = stories.get(row.id, set())
+        if row.url in seen_urls or related & seen_stories:
             continue
-        seen_urls.add(article.url)
+        seen_urls.add(row.url)
         seen_stories.update(related)
-        result.append(article)
+        chosen.append(row.id)
+    coverage = dict(db.session.query(article_stories.c.story_id, db.func.count(db.distinct(Article.source_id)))
+                    .join(Article, Article.id == article_stories.c.article_id)
+                    .filter(article_stories.c.story_id.in_(seen_stories), Article.created_at >= cutoff)
+                    .group_by(article_stories.c.story_id).all()) if seen_stories else {}
+    loaded = {a.id: a for a in Article.query.filter(Article.id.in_(chosen)).options(
+        load_only(Article.id, Article.source_id, Article.url, Article.title, Article.summary,
+                  Article.published_at, Article.created_at, Article.geo_scope, Article.frontpage_worthy),
+        selectinload(Article.source).load_only(Source.id, Source.name),
+        selectinload(Article.edition_categories), selectinload(Article.edition_topics))}
+    result = [loaded[i] for i in chosen if i in loaded]
+    for article in result:
+        article.coverage = max((coverage.get(s, 1) for s in stories.get(article.id, ())), default=1)
     return result
 
 
+LEAD_WINDOW_HOURS = 36
+LOCAL_WINDOW_HOURS = 72
+# This is a local paper: a story from Wageningen beats a bigger one from far away.
+_LEAD_SCOPE = {'local': 1.0, 'region': .8, 'province': .5, 'national': .3}
+
+
+def _age_hours(article):
+    moment = article.published_at or article.created_at
+    if article.published_at and article.created_at:
+        moment = min(article.published_at, article.created_at)
+    return max(0.0, (datetime.now(timezone.utc).replace(tzinfo=None) - moment).total_seconds() / 3600)
+
+
+def lead_score(article):
+    """Weight of a story for the top of the page: nearby, widely reported, recent."""
+    return (_LEAD_SCOPE.get(article.geo_scope, 0.0)
+            + .25 * (min(getattr(article, 'coverage', 1), 5) - 1)
+            + (.2 if article.frontpage_worthy else 0)
+            + .8 * math.exp(-_age_hours(article) / 18))
+
+
 def balanced_frontpage(articles, limit=24):
-    """Recency-led frontpage with soft topic diversity, each item appears once."""
+    """Weightiest recent story first, then recency-led with soft topic diversity.
+
+    Each item appears once. If Wageningen (or else the region) had any news in the
+    last three days, it is among the first four.
+    """
     remaining, selected, counts = list(articles[:180]), [], {}
     ranks = {article.id: rank for rank, article in enumerate(remaining)}
-    while remaining and len(selected) < limit:
-        def score(article):
-            categories = [c.category for c in article.edition_categories]
-            freshness = 1 / (1 + ranks[article.id] / 12)
-            diversity = sum(counts.get(c, 0) for c in categories) / max(1, len(categories))
-            locality = .16 if article.geo_scope == 'local' else .08 if article.geo_scope == 'region' else 0
-            return freshness + locality - .22 * diversity
-        article = max(remaining, key=score)
+
+    def take(article, position=None):
         remaining.remove(article)
-        selected.append(article)
+        selected.insert(len(selected) if position is None else position, article)
         for category in article.edition_categories:
             counts[category.category] = counts.get(category.category, 0) + 1
+
+    def score(article):
+        categories = [c.category for c in article.edition_categories]
+        freshness = 1 / (1 + ranks[article.id] / 12)
+        diversity = sum(counts.get(c, 0) for c in categories) / max(1, len(categories))
+        locality = .16 if article.geo_scope == 'local' else .08 if article.geo_scope == 'region' else 0
+        return freshness + locality - .22 * diversity
+
+    if remaining:
+        recent = [a for a in remaining if _age_hours(a) <= LEAD_WINDOW_HOURS]
+        take(max(recent or remaining, key=lead_score))
+    while remaining and len(selected) < limit:
+        if len(selected) == 3:
+            for scope in ('local', 'region'):
+                if any(a.geo_scope == scope for a in selected):
+                    break
+                nearby = [a for a in remaining if a.geo_scope == scope and _age_hours(a) <= LOCAL_WINDOW_HOURS]
+                if nearby:
+                    take(max(nearby, key=lead_score), position=1)
+                    break
+            if len(selected) > 3:
+                continue
+        take(max(remaining, key=score))
     return selected
+
+
+def split_top(items, minimum=3, maximum=7):
+    """Divide the first stories over the wide lead column and the narrow one beside it.
+
+    Summaries differ a lot in length, so estimate heights (px, desktop) and stop where
+    the columns are closest to equal. Returns (under the lead, beside it, the rest).
+    """
+    def height(article, title_chars, title_line, text_chars, text_line):
+        return (math.ceil(len(article.title) / title_chars) * title_line
+                + math.ceil(len(article.summary or '') / text_chars) * text_line + 125)
+
+    if not items:
+        return [], [], []
+    wide, narrow = height(items[0], 23, 53, 60, 32), 0
+    under, beside, best = [], [], None
+    for number, article in enumerate(items[1:maximum + 1], 1):
+        if beside and wide < narrow:
+            under.append(article)
+            wide += height(article, 46, 28, 68, 27)
+        else:
+            beside.append(article)
+            narrow += height(article, 30, 28, 42, 27)
+        gap = abs(wide - narrow)
+        if number >= min(minimum, len(items) - 1) and (best is None or gap < best[0]):
+            best = (gap, list(under), list(beside), number)
+    if best is None:
+        return [], [], []
+    return best[1], best[2], items[1 + best[3]:]
 
 
 def active_topics(minimum=2):

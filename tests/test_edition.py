@@ -3,6 +3,7 @@ import fcntl
 import importlib.util
 import json
 import os
+import re
 import sqlite3
 import tempfile
 import unittest
@@ -20,7 +21,7 @@ from app import create_app
 from app.config import Config
 from app.extensions import db
 from app.models import Article, Source, ArticleCategory, EditorialClassification, Topic, Story, EditionTopic
-from app.services import editorial, llm
+from app.services import editorial, frontpage, llm
 
 
 class DatabaseHarness(unittest.TestCase):
@@ -161,6 +162,99 @@ class EditionRoutes(DatabaseHarness):
         ranked = editorial.balanced_frontpage(feed)
         self.assertEqual(len({a.id for a in ranked}), len(ranked))
         self.assertEqual({c.category for a in ranked for c in a.edition_categories}, {'cultuur', 'politiek', 'economie', 'sport'})
+
+
+class HomePageChoice(DatabaseHarness):
+    """The new edition as "/", and the way back to the classic layout."""
+    def setUp(self):
+        super().setUp()
+        self.item = self.article(1, ['cultuur'], geo='local')
+
+    def get(self, path):
+        response = self.client.get(path)
+        self.assertEqual(response.status_code, 200, path)
+        return response, response.get_data(as_text=True)
+
+    def test_before_going_live_only_the_classic_address_links_to_the_edition(self):
+        _, home = self.get('/')
+        self.assertNotIn('Nieuwe weergave', home)
+        response, classic = self.get('/klassiek')
+        self.assertIn('css/main.css', classic)
+        self.assertIn('href="/frontpage"', classic)
+        self.assertIn('noindex', response.headers['X-Robots-Tag'])
+        self.assertNotIn('data-classic-home', self.get('/frontpage')[1])
+
+    def test_edition_as_home_is_listed_and_keeps_the_previous_view_as_classic(self):
+        frontpage.set_homepage_view('week')
+        frontpage.set_homepage_view('editie')
+        frontpage.set_homepage_view('editie')  # saving twice must not lose the classic view
+        self.assertEqual(frontpage.get_classic_view(), 'week')
+        response, home = self.get('/')
+        self.assertIn('css/edition.css', home)
+        self.assertIn('data-classic-home="/klassiek"', home)
+        self.assertIn('data-weergave="klassiek"', home)
+        self.assertNotIn('noindex', home)
+        self.assertNotIn('X-Robots-Tag', response.headers)
+        self.assertNotIn('Set-Cookie', response.headers)
+        self.assertNotIn('X-Robots-Tag', self.get('/cultuur')[0].headers)
+        self.assertIn('content="noindex, follow"', self.get('/cultuur?gebied=lokaal')[1])
+        self.assertRegex(self.get('/frontpage')[1], r'rel="canonical" href="[^"]+//[^/"]+/"')
+        self.assertIn('/cultuur</loc>', self.get('/sitemap.xml')[1])
+        _, classic = self.get('/klassiek')
+        self.assertIn('css/main.css', classic)
+        self.assertIn('data-weergave="nieuw"', classic)
+        frontpage.set_homepage_view('lokaal')
+        self.assertIn('css/main.css', self.get('/')[1])
+        self.assertNotIn('/cultuur</loc>', self.get('/sitemap.xml')[1])
+
+    def test_article_points_to_its_classic_address_and_footer_links_work(self):
+        _, body = self.get('/frontpage/nieuws/1/nieuwsbericht-1')
+        self.assertRegex(body, r'rel="canonical" href="[^"]+/nieuws/1/nieuwsbericht-1"')
+        self.assertNotRegex(body, r'rel="canonical" href="[^"]+/frontpage/')
+        footer = body[body.index('edition-footer-links'):]
+        links = re.findall(r'href="(/[^"]*)"', footer)
+        for path in ('/verzoek-verwijdering', '/privacy', '/zoeken', '/agenda', '/ingezonden', '/over-ons'):
+            self.assertIn(path, links)
+        for path in links:
+            self.get(path)
+
+
+class TopOfThePage(DatabaseHarness):
+    def test_weightier_story_leads_instead_of_the_newest(self):
+        self.article(1, ['sport'], geo='intl')
+        self.article(200, ['politiek'], geo='local')
+        self.assertEqual(editorial.balanced_frontpage(editorial.recent_articles())[0].id, 200)
+
+    def test_old_local_story_does_not_lead(self):
+        old = self.article(2, ['politiek'], geo='local')
+        old.published_at = old.created_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=5)
+        db.session.commit()
+        self.article(1, ['sport'], geo='national')
+        self.assertEqual(editorial.balanced_frontpage(editorial.recent_articles())[0].id, 1)
+
+    def test_wageningen_is_among_the_first_four(self):
+        national = [self.article(n, ['politiek'], geo='national') for n in range(1, 30)]
+        local = self.article(2000, ['sport'], geo='local')  # 33 hours old
+        others = [Source(name=f'Bron {n}', base_url=f'https://b{n}.test', type='rss', active=True) for n in range(5)]
+        db.session.add_all(others)
+        db.session.commit()
+        for article, source in zip(national[:5], others):
+            article.source_id = source.id
+        db.session.add(Story(title='Groot nieuws', status='active', articles=national[:5]))
+        db.session.commit()
+        feed = editorial.recent_articles()
+        self.assertEqual(feed[0].coverage, 5)
+        first = [a.id for a in editorial.balanced_frontpage(feed)[:4]]
+        self.assertEqual(first[0], national[0].id)
+        self.assertIn(local.id, first)
+
+    def test_columns_hold_every_story_once_for_any_number(self):
+        items = [self.article(n, ['cultuur']) for n in range(1, 13)]
+        for index, article in enumerate(items):
+            article.summary = 'woord ' * (30 + 40 * (index % 4))
+        for count in range(0, 13):
+            under, beside, rest = editorial.split_top(items[:count])
+            self.assertEqual(sorted(a.id for a in under + beside + rest), [a.id for a in items[1:count]])
 
 
 class Sorting(DatabaseHarness):

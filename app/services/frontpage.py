@@ -32,7 +32,9 @@ HOMEPAGE_VIEW_UITGELICHT = "uitgelicht"
 HOMEPAGE_VIEW_LOKAAL = "lokaal"
 HOMEPAGE_VIEW_VANDAAG = "vandaag"
 HOMEPAGE_VIEW_WEEK = "week"
+HOMEPAGE_VIEW_EDITIE = "editie"  # the new edition; the others are the classic layout
 HOMEPAGE_VIEW_CHOICES = {
+    HOMEPAGE_VIEW_EDITIE,
     HOMEPAGE_VIEW_UITGELICHT,
     HOMEPAGE_VIEW_LOKAAL,
     HOMEPAGE_VIEW_VANDAAG,
@@ -224,10 +226,28 @@ def get_homepage_view() -> str:
     return HOMEPAGE_VIEW_UITGELICHT if frontpage_enabled() else HOMEPAGE_VIEW_LOKAAL
 
 
+def edition_is_home() -> bool:
+    return get_homepage_view() == HOMEPAGE_VIEW_EDITIE
+
+
+def get_classic_view() -> str:
+    """The classic home page: the current one, or the last one before the new edition."""
+    value = get_homepage_view()
+    if value == HOMEPAGE_VIEW_EDITIE:
+        value = SiteSetting.get("classic_view", "").strip().lower()
+    if value in HOMEPAGE_VIEW_CHOICES and value != HOMEPAGE_VIEW_EDITIE:
+        return value
+    return HOMEPAGE_VIEW_UITGELICHT if frontpage_enabled() else HOMEPAGE_VIEW_LOKAAL
+
+
 def set_homepage_view(value: str) -> None:
     """Persist the public homepage view and keep the legacy flag aligned."""
     if value not in HOMEPAGE_VIEW_CHOICES:
         raise ValueError(f"Unsupported homepage view: {value}")
+    if value == HOMEPAGE_VIEW_EDITIE:
+        SiteSetting.set("classic_view", get_classic_view())
+        SiteSetting.set("homepage_view", value)
+        return
     SiteSetting.set("homepage_view", value)
     SiteSetting.set("frontpage_enabled", "1" if value == HOMEPAGE_VIEW_UITGELICHT else "0")
 

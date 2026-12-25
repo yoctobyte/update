@@ -1348,6 +1348,7 @@ _FRONTPAGE_RULES = [
     ("always_out", "Nooit op voorpagina"),
 ]
 _HOMEPAGE_VIEW_RULES = [
+    ("editie",     "Nieuwe voorpagina"),
     ("uitgelicht", "Uitgelicht"),
     ("vandaag",    "Vandaag"),
     ("week",       "Week"),
@@ -1399,8 +1400,7 @@ def frontpage_settings():
             selected = request.form.get("homepage_view", "").strip().lower()
             if selected in HOMEPAGE_VIEW_CHOICES:
                 set_homepage_view(selected)
-                labels = {"uitgelicht": "Uitgelicht", "vandaag": "Vandaag",
-                          "week": "Week", "lokaal": "Lokaal nieuws"}
+                labels = dict(_HOMEPAGE_VIEW_RULES)
                 flash(f"Homepagina ingesteld op {labels.get(selected, selected)}.", "success")
             else:
                 flash("Ongeldige homepage-keuze.", "error")

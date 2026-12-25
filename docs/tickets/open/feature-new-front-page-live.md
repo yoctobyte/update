@@ -23,3 +23,13 @@ going back takes one click), and a reader can choose the old layout without a co
 
 ## Log
 - 2026-12-25: tested in a browser and measured; nothing changed.
+- 2026-12-25: all six built. The slowness was not the row size (point 2 guessed wrong) but the
+  join with stories, which started from all 31,000 active stories; 4 s became 0.3 s.
+  `/klassiek` is the classic home page at its own address, the choice is kept in localStorage,
+  and "Nieuwe voorpagina" is a home page choice in the admin. Noindex goes away by itself when
+  that is chosen. Not live yet: René tries it on `/frontpage` first.
+
+Seen on the page, not solved yet:
+- The same news can appear twice when two articles are not in one story (landslide in Peru,
+  explosion in Arnhem, both on 25 December).
+- Some sources have their feed address as name (`https://www.nu.nl/rss`), and that is shown.

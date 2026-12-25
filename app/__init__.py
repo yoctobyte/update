@@ -151,8 +151,9 @@ def create_app(town: str = None) -> Flask:
 
     @app.context_processor
     def inject_homepage_view():
-        from .services.frontpage import get_homepage_view
-        return {"homepage_view": get_homepage_view()}
+        # homepage_view is the classic view that is shown; edition_is_home tells what "/" is.
+        from .services.frontpage import get_classic_view, edition_is_home
+        return {"homepage_view": get_classic_view(), "edition_is_home": edition_is_home()}
 
     # Register /<town_slug> as the canonical local news URL.
     # /lokaal redirects here (301). The view function is defined in the blueprint

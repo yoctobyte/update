@@ -1,4 +1,4 @@
-"""Unlisted, read-only edition. The existing site's routes/layout are untouched."""
+"""The new edition. Unlisted (noindex) until it is chosen as home page in the admin."""
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from pathlib import Path
@@ -8,8 +8,10 @@ from sqlalchemy.orm import joinedload, selectinload
 
 from . import bp
 from ...models import Article, EditionTopic
-from ...services.editorial import RUBRICS, RUBRIC_NAMES, AREAS, recent_articles, balanced_frontpage, active_topics
+from ...services.editorial import RUBRICS, RUBRIC_NAMES, AREAS, recent_articles, balanced_frontpage, split_top, active_topics
+from ...services.frontpage import edition_is_home
 from ...services.takedown import is_blocked
+from ...config import Config
 from ..main.views import slugify
 
 MONTHS = ('januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december')
@@ -28,6 +30,8 @@ def edition_date(value, full=False):
 
 
 def section_url(section='frontpage', **kwargs):
+    if section == 'frontpage' and edition_is_home():
+        return url_for('main.index', **kwargs)
     return url_for('edition.' + section, **kwargs)
 
 
@@ -43,7 +47,22 @@ def listing_url(**kwargs):
     return url_for(request.endpoint, **(request.view_args or {}), **kwargs)
 
 
-@bp.context_processor
+def absolute(path):
+    return (Config.SITE_URL or request.url_root).rstrip('/') + path
+
+
+def edition_page(template, canonical=None, **context):
+    """Render inside the edition. Not a context processor: "/" belongs to another blueprint."""
+    if not edition_is_home():
+        robots = 'noindex, nofollow'
+    elif request.args:  # filtered and older pages: follow the links, list only the rubric itself
+        robots = 'noindex, follow'
+    else:
+        robots = None
+    return render_template(template, **edition_context(), edition_robots=robots,
+                           canonical_url=absolute(canonical or request.path), **context)
+
+
 def edition_context():
     return dict(rubrics=RUBRICS, rubric_names=RUBRIC_NAMES, area_options=AREAS,
                 section_url=section_url, edition_article_url=article_url, edition_date=edition_date,
@@ -54,7 +73,8 @@ def edition_context():
 
 @bp.after_request
 def unlisted(response):
-    response.headers['X-Robots-Tag'] = 'noindex, nofollow'
+    if not edition_is_home():
+        response.headers['X-Robots-Tag'] = 'noindex, nofollow'
     return response
 
 
@@ -70,15 +90,18 @@ def section_view(section='frontpage'):
         abort(404)
     articles = recent_articles(category=None if section == 'frontpage' else section, area=area)
     if section == 'frontpage':
-        page_items = balanced_frontpage(articles, limit=24)
+        page_items = balanced_frontpage(articles, limit=26)
+        under, beside, feed = split_top(page_items)
+        feed = feed[:max(3, len(feed) // 3 * 3)]  # full rows of three
         bands = [(slug, label, [a for a in articles if any(c.category == slug for c in a.edition_categories)][:3])
                  for slug, label, _ in RUBRICS]
         bands = [b for b in bands if b[2]]
     else:
         page_items = articles[(page - 1) * 24:page * 24]
-        bands = []
-    latest = articles[:8]
-    return render_template('edition/section.html', active_section=section,
+        bands, under, beside, feed = [], [], [], []
+    latest = articles[:12]
+    return edition_page('edition/section.html', canonical=section_url(section), active_section=section,
+                           under=under, beside=beside, feed=feed,
                            section_title='Voorpagina' if section == 'frontpage' else RUBRIC_NAMES[section],
                            active_area=area, page_items=page_items, latest=latest, bands=bands,
                            page=page, has_next=section != 'frontpage' and len(articles) > page * 24)
@@ -99,7 +122,7 @@ for _slug, _label, _description in RUBRICS:
 
 @bp.route('/actueel')
 def actueel():
-    return render_template('edition/actueel.html', active_section='actueel', active_area='alles',
+    return edition_page('edition/actueel.html', active_section='actueel', active_area='alles',
                            section_title='Actueel', current_topics=active_topics())
 
 
@@ -116,7 +139,7 @@ def topic(slug):
     if not 1 <= page <= 15:
         abort(404)
     articles = recent_articles(topic=topic, area=area)
-    return render_template('edition/section.html', active_section='actueel', section_title=topic.label,
+    return edition_page('edition/section.html', active_section='actueel', section_title=topic.label,
         active_area=area, page_items=articles[(page-1)*24:page*24], latest=articles[:8], bands=[],
         page=page, has_next=len(articles)>page*24)
 
@@ -131,5 +154,7 @@ def article(article_id, slug):
     categories = [c.category for c in article.edition_categories]
     related = recent_articles(category=categories[0] if categories else None, limit=48)
     related = [a for a in related if a.id != article.id and a.url != article.url][:4]
-    return render_template('edition/article.html', article=article, related=related,
+    # The classic address is the one that others already link to.
+    canonical = url_for('main.article_detail', article_id=article.id, slug=slugify(article.title))
+    return edition_page('edition/article.html', canonical=canonical, article=article, related=related,
                            active_section=categories[0] if categories else 'frontpage', active_area='alles')
