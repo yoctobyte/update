@@ -14,8 +14,9 @@
   <div class="edition-shell">
     <div class="edition-dateline"><time>{{ edition_today }}</time><span>Nieuws uit verschillende bronnen</span></div>
     <header class="edition-masthead">
+      <p class="edition-slogan">Van dichtbij tot ver daarbuiten</p>
       <a class="edition-brand" href="{{ section_url() }}">{{ site_name }}</a>
-      <p>Van dichtbij tot ver daarbuiten.</p>
+      <p class="edition-slogan edition-slogan--right">De saaiste krant van {{ ['Nederland', 'Gelderland'] | random }}</p>
     </header>
     <nav class="edition-nav" aria-label="Nieuwsrubrieken">
       <a href="{{ section_url(gebied=active_area) }}" {% if active_section == 'frontpage' %}aria-current="page"{% endif %}>Voorpagina</a>
