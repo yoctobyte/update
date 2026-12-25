@@ -203,7 +203,8 @@ def register_jobs(scheduler, app) -> None:
 
     scheduler.add_job(
         id="removal_requests", func=_wrap("removal_requests", handle_requests), args=[app],
-        trigger="interval", minutes=1, next_run_time=now, misfire_grace_time=STARTUP_GRACE, replace_existing=True,
+        executor="requests", trigger="interval", minutes=1, next_run_time=now,
+        misfire_grace_time=STARTUP_GRACE, replace_existing=True,
     )
 
     scheduler.add_job(

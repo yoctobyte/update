@@ -83,7 +83,9 @@ def create_app(town: str = None) -> Flask:
     # Scheduler — MemoryJobStore since jobs are always re-registered at startup
     scheduler.configure(
         jobstores={"default": {"type": "memory"}},
-        executors={"default": {"type": "threadpool", "max_workers": 6}},
+        executors={"default": {"type": "threadpool", "max_workers": 6},
+                   # Removal requests do not wait behind long fetch and LLM jobs.
+                   "requests": {"type": "threadpool", "max_workers": 1}},
         job_defaults={"coalesce": True, "max_instances": 1},
     )
 
