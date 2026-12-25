@@ -5,8 +5,8 @@
 - `app/services/privacy.py` holds the editorial rules: no names or initials of suspects,
   convicts, victims, witnesses or relatives; public figures in their public role and people
   the police name themselves are the exception; no verdict that the source does not report.
-- Every text about a crime or court case gets a second review by the model, then a code
-  check. A text that still breaks the rules is not published. After five attempts the
+- Every text about a crime or court case gets a second review by the writing model, then a
+  code check. On a problem or doubt a stronger model (`LLM_REVIEW_MODEL`) takes over. A text that still breaks the rules is not published. After five attempts the
   article is dropped (`skip_extraction`); look for "held back" in the scheduler log.
 - The outlet's own headline and text are never shown, only our rewrite.
 

@@ -1,3 +1,4 @@
+import io
 import json
 import unittest
 from types import SimpleNamespace
@@ -93,6 +94,23 @@ class CloudFirst(unittest.TestCase):
         self.assertIsNone(llm.rewrite_article('Kop', 'Bron', {'town': 'Wageningen'}, model='haiku'))
         self.assertFalse(llm.last_call_unreachable())
         self.assertEqual(llm.choose_writing_model(), 'haiku')
+
+    def test_health_check_asks_the_cloud_first_then_home(self):
+        def health(cloud_state, home_status):
+            def urlopen(url, timeout):
+                if url.startswith(Config.LLM_CLOUD_BASE_URL.removesuffix('/v1')):
+                    body = json.dumps({'cloud': {'state': cloud_state}})
+                    return io.BytesIO(body.encode())
+                if home_status != 200:
+                    raise OSError(home_status)
+                return Mock(__enter__=lambda s: SimpleNamespace(status=200), __exit__=lambda *a: False)
+            with patch.object(llm.urllib.request, 'urlopen', side_effect=urlopen):
+                return llm.llm_reachable()
+        self.assertTrue(health('ready', 503))
+        self.assertTrue(health('down', 200))
+        self.assertFalse(health('down', 503))
+        llm._cloud_down_until = llm.time.monotonic() + 60
+        self.assertFalse(health('ready', 503))   # just failed: do not start a batch on it
 
     def test_markers_strip_for_every_model(self):
         for marker in llm.SUMMARY_MARKERS.values():

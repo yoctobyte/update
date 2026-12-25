@@ -99,6 +99,9 @@ class Config:
     # LLM_CLOUD_RETRY_SECONDS. A summary always carries the marker of the model that
     # actually wrote it; nothing is relabelled.
     LLM_CLOUD_MODEL: str = os.environ.get("LLM_CLOUD_MODEL", "")
+    # Hosted model that takes over the review of a crime or court story when there is doubt
+    # (see llm.review_sensitive); empty = the writing model reviews everything itself.
+    LLM_REVIEW_MODEL: str = os.environ.get("LLM_REVIEW_MODEL", "sonnet")
     LLM_CLOUD_BASE_URL: str = os.environ.get("LLM_CLOUD_BASE_URL", "http://127.0.0.1:8095/v1")
     LLM_CLOUD_TIMEOUT: float = float(os.environ.get("LLM_CLOUD_TIMEOUT", "180"))
     LLM_CLOUD_RETRY_SECONDS: float = float(os.environ.get("LLM_CLOUD_RETRY_SECONDS", "1800"))

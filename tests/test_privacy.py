@@ -71,6 +71,20 @@ class Review(unittest.TestCase):
         result, call = self.rewrite(draft, text="De gemeenteraad bespreekt woningbouw.")
         self.assertEqual((result[0], call.call_count), ("Raad praat over huizen", 1))
 
+    def reviewers(self, title, text, *answers):
+        with patch.object(llm, "cloud_model", return_value="haiku"), \
+                patch.object(Config, "LLM_REVIEW_MODEL", "sonnet"), \
+                patch.object(llm, "_call", side_effect=[json.dumps(a) for a in answers]) as call:
+            result = llm.review_sensitive(TRIAL, title, text, model="haiku")
+        return result, [c.kwargs["model"] for c in call.call_args_list]
+
+    def test_stronger_model_only_when_in_doubt(self):
+        clean, ok = ("Man terecht", "Een man staat terecht."), (self.GOOD["title"], self.GOOD["text"])
+        self.assertEqual(self.reviewers(*clean, dict(self.GOOD, doubt=False)), (ok, ["haiku"]))
+        self.assertEqual(self.reviewers(*clean, dict(self.GOOD, doubt=True), self.GOOD), (ok, ["haiku", "sonnet"]))
+        self.assertEqual(self.reviewers("Kop", "Testnaam K. zweeg", dict(self.GOOD, doubt=True)), (ok, ["sonnet"]))
+        self.assertEqual(self.reviewers(*clean, self.BAD, self.BAD, self.BAD), (None, ["haiku", "sonnet", "sonnet"]))
+
     def test_story_description_is_reviewed_too(self):
         with patch.object(llm, "_call", side_effect=[json.dumps({"title": "Kop", "description": "Testnaam K. zweeg."}),
                                                      json.dumps(self.BAD), json.dumps(self.BAD)]):
