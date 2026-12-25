@@ -9,6 +9,37 @@
 {% set type_labels = {'tip': 'Tip redactie', 'url': 'URL-verwijdering', 'source': 'Bronverwijdering'} %}
 {% set status_labels = {'pending': 'In behandeling', 'resolved': 'Afgehandeld', 'dismissed': 'Afgewezen'} %}
 
+{% macro article_buttons(article, hidden, request_id=None) %}
+  {% macro button(action, label, ask='') %}
+  <form method="post" action="{{ url_for('admin.verwijdering_article', article_id=article.id, action=action) }}"
+        style="display:inline"{% if ask %} onsubmit="return confirm('{{ ask }}')"{% endif %}>
+    {% if request_id %}<input type="hidden" name="request_id" value="{{ request_id }}">{% endif %}
+    <button type="submit" class="btn btn-small">{{ label }}</button>
+  </form>
+  {% endmacro %}
+  {% if hidden %}{{ button('terugzetten', 'Weer tonen') }}{% else %}{{ button('verbergen', 'Tijdelijk verbergen') }}{% endif %}
+  {{ button('verwijderen', 'Definitief verwijderen', 'Artikel definitief verwijderen en blokkeren?') }}
+{% endmacro %}
+
+{% if not mail_on %}
+<p class="muted">E-mail staat uit: er gaan geen bevestigingen en meldingen uit. Instellen: <code>./setmail.sh</code> op de server.</p>
+{% endif %}
+
+{# ── Hidden for now ────────────────────────────────────────────────────────── #}
+{% if holds %}
+<section>
+  <h2>Tijdelijk verborgen ({{ holds|length }})</h2>
+  {% for h in holds %}
+  <div class="vv-card">
+    <p><strong>Artikel {{ h.article_id }}:</strong> {{ (h.saved|from_json).title }}
+      <br><a href="{{ h.article.url }}" target="_blank" rel="noopener">Origineel</a>
+      &mdash; verborgen {{ h.created_at.strftime('%d %b %Y %H:%M') }}, {{ 'automatisch' if h.automatic else 'door de redactie' }}{% if h.request_id %}, verzoek {{ h.request_id }}{% endif %}</p>
+    {{ article_buttons(h.article, True, h.request_id) }}
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
 {# ── Pending ───────────────────────────────────────────────────────────────── #}
 {% if pending %}
 <section>
@@ -17,6 +48,7 @@
   <div class="vv-card vv-card--{{ r.request_type }}">
     <div class="vv-card-header">
       <span class="vv-type-badge vv-type-{{ r.request_type }}">{{ type_labels[r.request_type] }}</span>
+      <span>Verzoek {{ r.id }}</span>
       <span class="vv-date">{{ r.created_at.strftime('%d %b %Y %H:%M') if r.created_at else '—' }}</span>
     </div>
 
@@ -32,10 +64,20 @@
 
     <p><strong>Omschrijving:</strong><br>{{ r.description }}</p>
 
+    <p><strong>Automatisch oordeel:</strong>
+      {{ {'hide': 'redelijk verzoek', 'human': 'zelf beoordelen', 'spam': 'lijkt op spam', 'unknown': 'geen'}.get(r.triage, 'volgt nog') }}{% if r.triage_reason %} &mdash; {{ r.triage_reason }}{% endif %}
+    </p>
+    {% set article = articles[r.id] %}
+    {% if article and article.summary %}
+    <p><strong>Artikel {{ article.id }}:</strong> <a href="{{ article_url(article) }}" target="_blank" rel="noopener">{{ article.title }}</a><br>
+      {{ article_buttons(article, False, r.id) }}</p>
+    {% endif %}
+
     {% if r.contact_name or r.email or r.phone %}
     <p><strong>Contact:</strong>
       {{ r.contact_name or '' }}
-      {% if r.email %} &mdash; <a href="mailto:{{ r.email }}">{{ r.email }}</a>{% endif %}
+      {% set mail = address(r) %}
+      {% if mail %} &mdash; <a href="mailto:{{ mail }}">{{ mail }}</a>{% endif %}
       {% if r.phone %} &mdash; {{ r.phone }}{% if r.phone_app %} ({{ r.phone_app }}){% endif %}{% endif %}
     </p>
     {% else %}

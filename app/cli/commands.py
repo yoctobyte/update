@@ -154,6 +154,16 @@ def register_commands(app: Flask) -> None:
         db.session.commit()
         click.echo(f"Took down {len(articles)} article(s).")
 
+    @app.cli.command("mail-test")
+    def mail_test():
+        """Send a test mail to the editors' own address."""
+        from ..services import mailer
+        if not mailer.enabled():
+            raise click.ClickException("mail is off: run ./setmail.sh")
+        if not mailer.send(mailer.editors(), "Testbericht", "De website kan e-mail versturen.\n"):
+            raise click.ClickException("the mail was not sent, see the log")
+        click.echo("Test mail sent to the editors' address.")
+
     @app.cli.command("privacy-cleanup")
     @click.option("--limit", default=5, type=click.IntRange(0, 3000), help="0 = only count")
     def privacy_cleanup(limit):

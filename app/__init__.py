@@ -106,6 +106,8 @@ def create_app(town: str = None) -> Flask:
         _md.markdown(text or "", extensions=["nl2br", "fenced_code"])
     )
 
+    app.jinja_env.filters["from_json"] = json.loads
+
     # Template globals — site identity from town config.json
     _town_cfg: dict = {}
     _cfg_path = Config.town_config_path()

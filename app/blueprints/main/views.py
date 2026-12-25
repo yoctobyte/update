@@ -6,6 +6,7 @@ from . import bp
 from ...models import Article, Story, Event, RedactieEvent, Topic, Opinion, ContactMessage, Source, RedactionalPost
 from ...extensions import db, limiter
 from ...config import Config
+from ...services.hold import active as active_hold
 from ...services.takedown import is_blocked
 
 
@@ -422,6 +423,8 @@ def article_detail_redirect(article_id):
     article = Article.query.filter_by(id=article_id).first_or_404()
     if is_blocked(article):
         return render_template("main/article_410.html"), 410
+    if article.summary is None and active_hold(article.id):
+        return render_template("main/article_hold.html"), 404
     return redirect(
         url_for("main.article_detail", article_id=article_id, slug=slugify(article.title or "") if article.summary else "artikel"),
         301,
@@ -444,6 +447,8 @@ def article_detail(article_id, slug):
         ), 404
     if is_blocked(article):
         return render_template("main/article_410.html"), 410
+    if article.summary is None and active_hold(article.id):
+        return render_template("main/article_hold.html"), 404
     if article.summary is None:
         # Never embed at request time: use the stored embedding (KNN only).
         # No embedding yet → empty related block.
@@ -1048,16 +1053,26 @@ def contact_submit():
 
 # ── Verzoek om verwijdering ───────────────────────────────────────────────────
 
+def _visitor() -> str:
+    # Behind the Cloudflare tunnel every request comes from localhost.
+    return request.headers.get("CF-Connecting-IP") or request.remote_addr or ""
+
+
 @bp.route("/verzoek-verwijdering", methods=["GET", "POST"])
-@limiter.limit("5 per hour", methods=["POST"])
+@limiter.limit("5 per hour", methods=["POST"], key_func=_visitor)
 def verzoek_verwijdering():
     from ...models import RemovalRequest
+    from ...services import mailer
     if request.method != "POST":
         prefill = {
             "request_type": request.args.get("type", ""),
             "target":        request.args.get("target", ""),
         }
         return render_template("main/verzoek_verwijdering.html", prefill=prefill)
+
+    if request.form.get("website", "").strip():
+        # Hidden field: only a bot fills it in. Same answer as for a real request.
+        return render_template("main/verzoek_verwijdering.html", sent=True)
 
     rtype       = request.form.get("request_type", "").strip()
     target      = request.form.get("target", "").strip() or None
@@ -1077,6 +1092,10 @@ def verzoek_verwijdering():
             errors.append("Naam is verplicht voor dit type verzoek.")
         if not email and not phone:
             errors.append("Vul ten minste een e-mailadres of telefoonnummer in.")
+    if email and not mailer.valid(email):
+        errors.append("Het e-mailadres klopt niet.")
+    if any(len(v or "") > 5000 for v in request.form.values()):
+        errors.append("De tekst is te lang (maximaal 5000 tekens).")
 
     if errors:
         return render_template("main/verzoek_verwijdering.html",

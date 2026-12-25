@@ -18,6 +18,7 @@ from .settings import SiteSetting
 from .redactional_post import RedactionalPost
 from .removal_request import RemovalRequest
 from .takedown import TakedownRule
+from .article_hold import ArticleHold
 
 __all__ = [
     "article_topics", "article_stories", "story_topics", "event_topics", "event_articles",
@@ -26,5 +27,5 @@ __all__ = [
     "Topic", "Source", "ExtractionRule", "Article", "Story", "StoryMergeLog", "Event",
     "RedactieEvent", "Opinion", "ContactMessage", "WatchedURL", "SuggestedTopic",
     "FrontpageItem", "NewsLaneItem", "LANE_TODAY", "LANE_WEEK",
-    "SiteSetting", "RedactionalPost", "RemovalRequest", "TakedownRule",
+    "SiteSetting", "RedactionalPost", "RemovalRequest", "TakedownRule", "ArticleHold",
 ]

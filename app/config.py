@@ -144,6 +144,15 @@ class Config:
     # Public base URL — used for sitemap / absolute links (no trailing slash)
     SITE_URL: str = os.environ.get("SITE_URL", "")
 
+    # Outgoing mail (services/mailer.py). No user or password = no mail is sent.
+    # Set them with ./setmail.sh; they live in .env only.
+    SMTP_HOST: str = os.environ.get("SMTP_HOST", "mail.smtp2go.com")
+    SMTP_PORT: int = int(os.environ.get("SMTP_PORT", "587"))
+    SMTP_USER: str = os.environ.get("SMTP_USER", "")
+    SMTP_PASSWORD: str = os.environ.get("SMTP_PASSWORD", "")
+    # Sender, and the address that gets the notifications; empty = contact.email in config.json.
+    MAIL_FROM: str = os.environ.get("MAIL_FROM", "")
+
     # Scheduling
     FETCH_INTERVAL_MINUTES: int = int(os.environ.get("FETCH_INTERVAL_MINUTES", "15"))
     EMBED_INTERVAL_MINUTES: int = 5

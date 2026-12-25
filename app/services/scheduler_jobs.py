@@ -177,6 +177,7 @@ def register_jobs(scheduler, app) -> None:
     from .frontpage import evaluate_pending, update_frontpage
     from .editorial import classify_pending as classify_edition
     from .cleanup import rewrite_old_texts
+    from .removal import handle_requests
 
     # Pre-warm the embedding model in a background thread so it's ready before
     # the first embed_pending job fires — avoids loading during interpreter shutdown.
@@ -198,6 +199,11 @@ def register_jobs(scheduler, app) -> None:
     scheduler.add_job(
         id="privacy_cleanup", func=_wrap("privacy_cleanup", rewrite_old_texts), args=[app],
         trigger="cron", hour=1, minute=10, misfire_grace_time=3600, replace_existing=True,
+    )
+
+    scheduler.add_job(
+        id="removal_requests", func=_wrap("removal_requests", handle_requests), args=[app],
+        trigger="interval", minutes=1, next_run_time=now, misfire_grace_time=STARTUP_GRACE, replace_existing=True,
     )
 
     scheduler.add_job(

@@ -24,6 +24,12 @@ class RemovalRequest(db.Model):
     status       = db.Column(db.String(20), default="pending", nullable=False)
     admin_notes  = db.Column(db.Text)
 
+    # Automatic handling (services/removal.py). triage: 'hide' | 'human' | 'spam' | 'unknown'
+    triage            = db.Column(db.String(10))
+    triage_reason     = db.Column(db.Text)
+    confirmed_at      = db.Column(db.DateTime)   # confirmation mailed to the sender
+    notified_at       = db.Column(db.DateTime)   # notification mailed to the editors
+
     created_at   = db.Column(db.DateTime(timezone=True),
                              default=lambda: datetime.now(timezone.utc))
     updated_at   = db.Column(db.DateTime(timezone=True),

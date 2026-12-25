@@ -8,12 +8,13 @@
   <p class="lead">
     Heeft u een opmerking over een artikel, een URL of een van onze bronnen?
     Gebruik dit formulier om ons te informeren. Wij nemen elk verzoek serieus, nemen contact op
-    als dat nodig is, en streven ernaar binnen <strong>60 dagen</strong> te reageren.
+    als dat nodig is, en streven ernaar binnen <strong>een maand</strong> te reageren.
   </p>
 
   {% if sent %}
     <div class="flash flash-success">
-      Uw verzoek is ontvangen. Wij nemen het in behandeling en komen indien nodig bij u terug.
+      Uw verzoek is ontvangen. Een redacteur bekijkt het. Raakt een artikel de privacy van een persoon,
+      dan kunnen wij het in afwachting daarvan alvast tijdelijk verbergen.
     </div>
 
   {% else %}
@@ -29,7 +30,7 @@
 
     {# ── Tip voor de redactie ────────────────────────────────────────────────── #}
     <details id="section-tip" {% if _type == 'tip' or not _type %}open{% endif %}>
-      <summary class="vv-summary">Tip voor de redactie — ongeschikt of onjuist artikel</summary>
+      <summary class="vv-summary">Een artikel melden — onjuist, ongeschikt of het gaat over u</summary>
       <div class="vv-section">
         <p class="vv-intro">
           Wilt u de redactie attenderen op een ongeschikt of onjuist artikel?
@@ -38,6 +39,9 @@
         <form method="post" action="{{ url_for('main.verzoek_verwijdering') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="request_type" value="tip">
+          <div style="position:absolute;left:-9999px" aria-hidden="true">
+            <label>Laat dit veld leeg <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+          </div>
           <div class="field">
             <label for="target-tip">Artikel-URL of artikelnummer <small>(optioneel)</small></label>
             <input type="text" id="target-tip" name="target"
@@ -50,9 +54,14 @@
                       placeholder="Wat klopt er niet, of waarom is dit artikel ongeschikt?">{{ form.description if form and _type == 'tip' else '' }}</textarea>
           </div>
           <div class="field">
-            <label for="name-tip">Naam of contactgegeven <small>(optioneel — anoniem is toegestaan)</small></label>
+            <label for="name-tip">Naam <small>(optioneel — anoniem is toegestaan)</small></label>
             <input type="text" id="name-tip" name="contact_name" autocomplete="name"
                    value="{{ form.contact_name if form and _type == 'tip' else '' }}">
+          </div>
+          <div class="field">
+            <label for="email-tip">E-mailadres <small>(optioneel — nodig als u antwoord wilt, of als het artikel over u gaat)</small></label>
+            <input type="email" id="email-tip" name="email" autocomplete="email"
+                   value="{{ form.email if form and _type == 'tip' else '' }}">
           </div>
           <div class="field-actions">
             <button type="submit" class="btn">Verzoek indienen</button>
@@ -73,6 +82,9 @@
         <form method="post" action="{{ url_for('main.verzoek_verwijdering') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="request_type" value="url">
+          <div style="position:absolute;left:-9999px" aria-hidden="true">
+            <label>Laat dit veld leeg <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+          </div>
           <div class="field">
             <label for="target-url">URL <span aria-hidden="true">*</span></label>
             <input type="url" id="target-url" name="target" required
@@ -133,6 +145,9 @@
         <form method="post" action="{{ url_for('main.verzoek_verwijdering') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="request_type" value="source">
+          <div style="position:absolute;left:-9999px" aria-hidden="true">
+            <label>Laat dit veld leeg <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+          </div>
           <div class="field">
             <label for="target-source">URL van bron of RSS-feed <span aria-hidden="true">*</span></label>
             <input type="url" id="target-source" name="target" required

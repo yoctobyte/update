@@ -17,6 +17,7 @@ class Register(unittest.TestCase):
         self.addCleanup(scheduler.shutdown, wait=False)
         jobs = {job.id: job for job in scheduler.get_jobs()}
         self.assertIn("privacy_cleanup", jobs)
+        self.assertIn("removal_requests", jobs)
         self.assertEqual((jobs["privacy_cleanup"].next_run_time.hour, jobs["privacy_cleanup"].next_run_time.minute), (1, 10))
         # purge_old_records is registered paused (next_run_time=None): known, still to be decided.
         self.assertEqual([i for i, job in jobs.items() if not job.next_run_time], ["purge_old_records"])

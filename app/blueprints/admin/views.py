@@ -1077,10 +1077,44 @@ def contact_read(msg_id):
 @bp.route("/verwijdering")
 @login_required
 def verwijdering_list():
-    from ...models import RemovalRequest
+    from ...models import ArticleHold, RemovalRequest
+    from ...services import mailer, removal
     pending = RemovalRequest.query.filter_by(status="pending").order_by(RemovalRequest.created_at.asc()).all()
     done    = RemovalRequest.query.filter(RemovalRequest.status != "pending").order_by(RemovalRequest.updated_at.desc()).limit(50).all()
-    return render_template("admin/verwijdering_list.html", pending=pending, done=done)
+    # Probable spam at the bottom.
+    pending.sort(key=lambda r: r.triage == "spam")
+    return render_template("admin/verwijdering_list.html", pending=pending, done=done,
+                           articles={r.id: removal.find_article(r) for r in pending},
+                           holds=ArticleHold.query.filter_by(ended=None).order_by(ArticleHold.id).all(),
+                           address=removal.sender_address, mail_on=mailer.enabled())
+
+
+@bp.route("/verwijdering/artikel/<int:article_id>/<action>", methods=["POST"])
+@login_required
+def verwijdering_article(article_id, action):
+    """Hide an article for now, show it again, or take it down for good."""
+    from ...services import hold
+    from ..main.views import slugify
+    article = db.get_or_404(Article, article_id)
+    req_id = request.form.get("request_id", type=int)
+    slug = slugify(article.title or "")
+    try:
+        if action == "verbergen" and article.summary:
+            n, done = hold.hide(article, request_id=req_id), "tijdelijk verborgen"
+        elif action == "terugzetten":
+            n, done = hold.show_again(article), "teruggezet"
+        elif action == "verwijderen":
+            n, done = hold.remove(article, f"verwijderverzoek {req_id}" if req_id else "verwijderd door de redactie"), "definitief verwijderd"
+        else:
+            abort(400)
+    except ValueError as exc:
+        db.session.rollback()
+        flash(f"Niet gelukt: {exc}", "error")
+        return redirect(url_for("admin.verwijdering_list"))
+    db.session.commit()
+    hold.refresh_public_page(article_id, slug)
+    flash(f"{n} artikel(en) {done}.", "success")
+    return redirect(url_for("admin.verwijdering_list"))
 
 
 @bp.route("/verwijdering/<int:req_id>/update", methods=["POST"])
