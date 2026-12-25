@@ -12,7 +12,8 @@ Human-facing rule of thumb:
 
 - `NOTES.md` = practical project instructions for a person opening the repo
 - `AGENTS.md` = top-level agent compatibility entrypoint
-- `docs/PROJECT_STATE.yaml` = structured project progress / goals / bugs / todos
+- `docs/PROJECT_STATE.yaml` = structured project progress / goals
+- `docs/tickets/` = bugs, todos and open decisions
 - `docs/PROJECT_META.md` = deeper agent handover, status, and coordination notes
 
 ## First-time setup

@@ -30,7 +30,7 @@ Agent-oriented continuity can assume more context and live here:
 Any agent may edit this file.
 
 When updating:
-- update [PROJECT_STATE.yaml](/home/user/lokaalnieuws/docs/PROJECT_STATE.yaml) first when progress/goals/bugs/todos change
+- update [PROJECT_STATE.yaml](/home/user/lokaalnieuws/docs/PROJECT_STATE.yaml) first when progress/goals change; bugs and todos are files in `docs/tickets/`
 - keep timestamps explicit: `YYYY-MM-DD HH:MM TZ`
 - update `Todo`, `Done`, and `Handover`
 - record whether work was committed or still dirty
@@ -261,7 +261,7 @@ Timestamp: 2026-03-30 00:45 Europe/Amsterdam
 ### Todo
 - Keep this file current after each substantial coding session or commit.
 - When the themed-view work advances, move the most current implementation decision back into this file, not only into the concept note.
-- Keep `PROJECT_STATE.yaml` as the canonical source for progress/goals/bugs/todos.
+- Keep `PROJECT_STATE.yaml` as the canonical source for progress/goals; bugs and todos live in `docs/tickets/`.
 - Next implementation target: schema and ranking groundwork for `Vandaag` / `Week`.
 
 ### Handover

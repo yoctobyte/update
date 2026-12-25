@@ -14,12 +14,14 @@ Use this file as the first stop for OpenAI/Codex, Claude, Gemini, or any other c
 ## Purpose Split
 
 - `AGENTS.md`: top-level compatibility entrypoint
-- `docs/PROJECT_STATE.yaml`: canonical structured state for progress, goals, bugs, and todos
+- `docs/PROJECT_STATE.yaml`: canonical structured state for progress and goals
+- `docs/tickets/`: bugs, todos and open decisions, one file each; read its `README.md` before filing
 - `docs/PROJECT_META.md`: deeper agent handover, constraints, git context, open questions
 - `NOTES.md`: practical human-facing repo instructions and runtime notes
 
 ## Working Rules
 
+- This repository is public: no personal data in code, docs, tickets or commits.
 - Assume `dev` is the working branch and `main` is live/stable unless docs say otherwise.
 - Do not disturb the running instance from `dev`.
 - Prefer small, scoped changes.
