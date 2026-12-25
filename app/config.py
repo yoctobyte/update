@@ -93,6 +93,15 @@ class Config:
     LLM_LOAD_CHECK_SECONDS: float = float(os.environ.get("LLM_LOAD_CHECK_SECONDS", "30"))
     LLM_NANO_MODEL: str = os.environ.get("LLM_NANO_MODEL", "jan")
     LLM_TIMEOUT: float = float(os.environ.get("LLM_TIMEOUT", "600"))
+    # Hosted model served by homeai (haiku | sonnet | opus | fable); empty = home models only.
+    # All text tasks go there first. When homeai reports it unavailable (key expired or
+    # revoked, rate limit, outage), the home models above take over for
+    # LLM_CLOUD_RETRY_SECONDS. A summary always carries the marker of the model that
+    # actually wrote it; nothing is relabelled.
+    LLM_CLOUD_MODEL: str = os.environ.get("LLM_CLOUD_MODEL", "")
+    LLM_CLOUD_BASE_URL: str = os.environ.get("LLM_CLOUD_BASE_URL", "http://127.0.0.1:8095/v1")
+    LLM_CLOUD_TIMEOUT: float = float(os.environ.get("LLM_CLOUD_TIMEOUT", "180"))
+    LLM_CLOUD_RETRY_SECONDS: float = float(os.environ.get("LLM_CLOUD_RETRY_SECONDS", "1800"))
     # Articles extracted in parallel per batch: one per LLM worker behind LLM_BASE_URL
     # (1 = one at a time, as before).
     EXTRACT_WORKERS: int = int(os.environ.get("EXTRACT_WORKERS", "1"))

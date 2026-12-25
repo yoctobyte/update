@@ -11,10 +11,44 @@ from ..config import Config
 logger = logging.getLogger(__name__)
 
 _client = None
+_cloud_client = None
+_cloud_down_until = 0.0
 
 
-WRITING_MODELS = ("jan", "qwen")
-SUMMARY_MARKERS = {"jan": "✦", "qwen": "✧"}
+LOCAL_WRITING_MODELS = ("jan", "qwen", "qwen4")
+CLOUD_MODELS = ("haiku", "sonnet", "opus", "fable")   # hosted, served through homeai
+WRITING_MODELS = LOCAL_WRITING_MODELS + CLOUD_MODELS
+# One marker per model family; summary_model in the database keeps the exact name.
+SUMMARY_MARKERS = {"jan": "✦", "qwen": "✧", "qwen4": "❖",
+                   "haiku": "✶", "sonnet": "✷", "opus": "✸", "fable": "✹"}
+_MARKER_RE = re.compile("(?m)^[" + "".join(SUMMARY_MARKERS.values()) + "] +")
+
+
+def _cloud_cooling() -> bool:
+    return time.monotonic() < _cloud_down_until
+
+
+def cloud_model() -> str | None:
+    """The configured hosted model, unless it failed recently (then: home models)."""
+    m = Config.LLM_CLOUD_MODEL
+    if m in CLOUD_MODELS and Config.LLM_CLOUD_BASE_URL and not _cloud_cooling():
+        return m
+    return None
+
+
+def _cloud_outage(exc: Exception) -> bool:
+    """The hosted model cannot answer now (as opposed to a bad request): unreachable,
+    key rejected, rate limited or overloaded. homeai maps all of these to 503."""
+    from openai import APIConnectionError
+    return isinstance(exc, APIConnectionError) or getattr(exc, "status_code", None) in (
+        401, 403, 408, 429, 500, 502, 503, 504, 529)
+
+
+def _mark_cloud_down(model: str, exc: Exception) -> None:
+    global _cloud_down_until
+    _cloud_down_until = time.monotonic() + Config.LLM_CLOUD_RETRY_SECONDS
+    logger.warning("Cloud model %s unavailable (%s); home models for %d s",
+                   model, exc, Config.LLM_CLOUD_RETRY_SECONDS)
 
 
 def writing_trial_enabled() -> bool:
@@ -97,17 +131,21 @@ def load_based_writing_model() -> str:
 
 
 def choose_writing_model(existing: str | None = None) -> str | None:
-    """An explicit model is kept; otherwise pick by load (see load_based_writing_model).
-    Callers that persist the result ask fresh on every attempt, so a retry made after
-    a backlog formed goes to Jan."""
+    """An explicit model is always kept: the caller has already recorded it, so the
+    marker must match (a hosted model that failed meanwhile is refused in _call and the
+    work handed back). Otherwise the hosted model, else pick by load (see
+    load_based_writing_model). Callers that persist the result ask fresh on every
+    attempt, so a retry made after an outage or a backlog formed goes to a home model."""
     if not writing_trial_enabled():
         return None
-    return existing if existing in WRITING_MODELS else load_based_writing_model()
+    if existing in WRITING_MODELS:
+        return existing
+    return cloud_model() or load_based_writing_model()
 
 
 def strip_summary_markers(text: str) -> str:
     # Markers are presentation/provenance, not input to embeddings or synthesis.
-    return re.sub(r"(?m)^[✦✧] +", "", text)
+    return _MARKER_RE.sub("", text)
 
 
 def mark_summary(text: str, model: str | None) -> str:
@@ -148,6 +186,17 @@ def _get_client():
     return _client
 
 
+def _get_cloud_client():
+    """homeai's OpenAI-style endpoint for hosted models (same key as LLM_BASE_URL)."""
+    global _cloud_client
+    if _cloud_client is None:
+        from openai import OpenAI
+        _cloud_client = OpenAI(base_url=Config.LLM_CLOUD_BASE_URL, api_key=Config._read_llm_key(),
+                               timeout=Config.LLM_CLOUD_TIMEOUT, max_retries=0)
+        logger.info("LLM cloud client: %s via %s", Config.LLM_CLOUD_MODEL, Config.LLM_CLOUD_BASE_URL)
+    return _cloud_client
+
+
 def _strip_fences(text: str) -> str:
     """Strip markdown code fences that models add despite being told not to."""
     text = text.strip()
@@ -174,16 +223,24 @@ def _is_verbose() -> bool:
 
 
 def _call(messages: list[dict], model: str, max_tokens: int = 500, *, task: str = "nano") -> str | None:
-    client = _get_client()
+    cloud = cloud_model() if Config.LLM_BASE_URL else None
     if task == "categorization" and Config.LLM_BASE_URL:
-        model = "jan"
+        model = cloud or "jan"
     elif writing_trial_enabled():
         if task == "nano":
-            model = Config.LLM_NANO_MODEL
+            model = cloud or Config.LLM_NANO_MODEL
         elif model not in WRITING_MODELS:
-            raise ValueError("writing trial needs an explicit Jan/Qwen assignment")
+            raise ValueError("writing trial needs an explicit writing-model assignment")
+    elif cloud:
+        model = cloud
     elif Config.LLM_BASE_URL and Config.LLM_MODEL:
         model = Config.LLM_MODEL
+    if task == "writing" and model in CLOUD_MODELS and _cloud_cooling():
+        # Assigned before the hosted model failed: hand the work back (attempt refunded),
+        # the next try is assigned a home model and marked as such.
+        _tls.unreachable = True
+        return None
+    client = _get_cloud_client() if model in CLOUD_MODELS else _get_client()
     # Sanitize all message content upfront to avoid invalid JSON request bodies
     messages = [
         {**m, "content": _sanitize(m["content"])} if isinstance(m.get("content"), str) else m
@@ -211,6 +268,17 @@ def _call(messages: list[dict], model: str, max_tokens: int = 500, *, task: str 
             _tls.unreachable = False
             return result
         except Exception as exc:
+            if model in CLOUD_MODELS and _cloud_outage(exc):
+                _mark_cloud_down(model, exc)
+                if task == "writing":
+                    # The caller already tagged this work with the hosted model: refund
+                    # and let the next attempt take a home model under its own marker.
+                    _tls.unreachable = True
+                    return None
+                # Nano tasks and categorization carry no marker: redo at home at once.
+                model = "jan" if task == "categorization" else Config.LLM_NANO_MODEL
+                client = _get_client()
+                continue
             _tls.unreachable = _is_unreachable(exc)
             # 400 Bad Request is a deterministic client error — retrying the same
             # payload won't help.  Log at ERROR level and bail immediately.

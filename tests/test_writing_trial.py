@@ -26,6 +26,8 @@ class TrialHarness(unittest.TestCase):
         patch.object(llm, '_load_choice', None).start()
         self.client = Mock()
         patch.object(llm, '_get_client', return_value=self.client).start()
+        patch.object(llm, '_get_cloud_client', return_value=self.client).start()
+        patch.object(Config, 'LLM_CLOUD_MODEL', '').start()
         self.client.chat.completions.create.side_effect = self.respond
         self.content = json.dumps({'title': 'Een kop', 'summary': 'Een korte tekst.',
                                   'geo_scope': 'local', 'topics': []})
