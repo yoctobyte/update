@@ -61,5 +61,7 @@ Never put names from a request in code, commits or this repository (it is on Git
 
 We keep requests and the originals of removed texts for legal purposes, and delete them by
 themselves after two years (`app/services/retention.py`, daily at 06:30). Block rules stay.
-Backups can hold data longer. After restoring one, repeat every takedown that is newer than
+An order or a running claim
+can ask for longer or shorter: `/admin/verwijdering`, "Langer bewaren of eerder wissen". For a
+request that came by mail, keep the article numbers. Backups can hold data longer. After restoring one, repeat every takedown that is newer than
 the backup: both the article and its block rule come back in their old state.

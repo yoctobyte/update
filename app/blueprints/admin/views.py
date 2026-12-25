@@ -1077,7 +1077,7 @@ def contact_read(msg_id):
 @bp.route("/verwijdering")
 @login_required
 def verwijdering_list():
-    from ...models import ArticleHold, RemovalRequest
+    from ...models import ArticleHold, LegalHold, RemovalRequest
     from ...services import mailer, removal
     pending = RemovalRequest.query.filter_by(status="pending").order_by(RemovalRequest.created_at.asc()).all()
     done    = RemovalRequest.query.filter(RemovalRequest.status != "pending").order_by(RemovalRequest.updated_at.desc()).limit(50).all()
@@ -1086,7 +1086,9 @@ def verwijdering_list():
     return render_template("admin/verwijdering_list.html", pending=pending, done=done,
                            articles={r.id: removal.find_article(r) for r in pending},
                            holds=ArticleHold.query.filter_by(ended=None).order_by(ArticleHold.id).all(),
-                           address=removal.sender_address, mail_on=mailer.enabled())
+                           address=removal.sender_address, mail_on=mailer.enabled(),
+                           kept=LegalHold.query.filter_by(ended_at=None).order_by(LegalHold.review_on).all(),
+                           today=datetime.now().date())
 
 
 @bp.route("/verwijdering/artikel/<int:article_id>/<action>", methods=["POST"])
@@ -1115,6 +1117,61 @@ def verwijdering_article(article_id, action):
     hold.refresh_public_page(article_id, slug)
     flash(f"{n} artikel(en) {done}.", "success")
     return redirect(url_for("admin.verwijdering_list"))
+
+
+@bp.route("/verwijdering/bewaren", methods=["POST"])
+@login_required
+def verwijdering_keep():
+    """Keep something past its period for a legal reason, or erase it sooner."""
+    from ...models import LegalHold
+    from ...services import retention
+    back = redirect(url_for("admin.verwijdering_list") + "#bewaren")
+    kind, object_id = request.form.get("kind"), request.form.get("object_id", type=int)
+    if kind not in LegalHold.KINDS or not object_id:
+        flash("Kies een soort en vul een nummer in.", "error")
+        return back
+    if request.form.get("action") == "wissen":
+        try:
+            n = retention.erase(kind, object_id)
+        except ValueError as exc:
+            flash(f"Niet gewist: {exc}.", "error")
+            return back
+        flash(f"{n} item(s) gewist." if n else "Niets gevonden om te wissen.", "success" if n else "error")
+        return back
+    reason = request.form.get("reason", "").strip()
+    try:
+        review_on = datetime.strptime(request.form.get("review_on", ""), "%Y-%m-%d").date()
+    except ValueError:
+        review_on = None
+    if not reason or not review_on:
+        flash("Vul een reden en een controledatum in.", "error")
+        return back
+    db.session.add(LegalHold(kind=kind, object_id=object_id, reason=reason[:1000], review_on=review_on))
+    db.session.commit()
+    flash("Wordt langer bewaard.", "success")
+    return back
+
+
+@bp.route("/verwijdering/bewaren/<int:hold_id>/<action>", methods=["POST"])
+@login_required
+def verwijdering_keep_change(hold_id, action):
+    from ...models import LegalHold
+    kept = db.get_or_404(LegalHold, hold_id)
+    if action == "beeindigen":
+        kept.ended_at = datetime.now(timezone.utc)
+        flash("Beëindigd: de gewone bewaartermijn geldt weer.", "success")
+    elif action == "verlengen":
+        try:
+            kept.review_on = datetime.strptime(request.form.get("review_on", ""), "%Y-%m-%d").date()
+        except ValueError:
+            flash("Vul een datum in.", "error")
+            return redirect(url_for("admin.verwijdering_list") + "#bewaren")
+        kept.reminded_at = None
+        flash("Nieuwe controledatum opgeslagen.", "success")
+    else:
+        abort(400)
+    db.session.commit()
+    return redirect(url_for("admin.verwijdering_list") + "#bewaren")
 
 
 @bp.route("/verwijdering/<int:req_id>/update", methods=["POST"])

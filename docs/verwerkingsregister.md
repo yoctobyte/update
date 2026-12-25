@@ -95,6 +95,13 @@ Er is geen functionaris voor gegevensbescherming (FG) aangesteld. De verwerkings
 
 ---
 
+## Afwijken van de bewaartermijn
+
+- **Langer:** bij een wettelijke plicht of rechterlijk bevel, zolang een claim of klacht loopt, of op verzoek van de betrokkene (AVG art. 18 lid 1 sub c). Vastgelegd met reden en controledatum; op die datum krijgt de redactie bericht. Vervalt de reden, dan geldt de gewone termijn weer.
+- **Eerder:** bij een wettelijke plicht of rechterlijk bevel, of op verzoek van de betrokkene als er geen reden meer is om te bewaren (AVG art. 17).
+
+---
+
 ## Reservekopieën
 
 Reservekopieën kunnen gegevens bevatten waarvan de bewaartermijn is verstreken. Dat is niet te vermijden. Zij worden alleen gebruikt voor herstel; na herstel verwijdert de dagelijkse purge-job wat over de termijn is, en worden verwijderingen van na de kopie opnieuw uitgevoerd.
@@ -133,3 +140,4 @@ Betrokkenen kunnen hun rechten uitoefenen via `/verzoek-verwijdering` of het con
 |---|---|
 | 2026-03-29 | Initiële versie opgesteld |
 | 2026-12-25 | Bewaartermijn van verwijderde en herschreven artikelen, reservekopieën |
+| 2026-12-25 | Langer bewaren en eerder wissen om juridische redenen |

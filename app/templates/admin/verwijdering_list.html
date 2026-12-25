@@ -144,4 +144,40 @@
 </section>
 {% endif %}
 
+{# ── Keep longer, erase sooner ─────────────────────────────────────────────── #}
+{% set kinds = {'request': 'Verzoek', 'article': 'Kopie van artikel', 'story': 'Oude tekst van verhaal', 'contact': 'Contactbericht', 'opinion': 'Ingezonden stuk'} %}
+<section id="bewaren">
+  <h2>Langer bewaren of eerder wissen</h2>
+  <p class="muted">Gewone termijnen: verzoeken en kopieën 2 jaar, contactberichten 1 jaar, ongepubliceerde stukken 90 dagen.
+    Langer alleen met een juridische reden: een bevel, een lopende claim of klacht, of omdat de betrokkene erom vraagt.
+    Een bewaard verzoek bewaart ook de kopieën van de artikelen die daarbij verborgen werden.</p>
+  {% for k in kept %}
+  <div class="vv-card">
+    <p><strong>{{ kinds[k.kind] }} {{ k.object_id }}</strong> &mdash; {{ k.reason }}<br>
+      Controleren op {{ k.review_on.strftime('%d-%m-%Y') }}{% if k.review_on <= today %} <strong>(nu)</strong>{% endif %}</p>
+    <form method="post" action="{{ url_for('admin.verwijdering_keep_change', hold_id=k.id, action='verlengen') }}" style="display:inline">
+      <input type="date" name="review_on" required aria-label="Nieuwe controledatum">
+      <button type="submit" class="btn btn-small">Verlengen</button>
+    </form>
+    <form method="post" action="{{ url_for('admin.verwijdering_keep_change', hold_id=k.id, action='beeindigen') }}" style="display:inline"
+          onsubmit="return confirm('Niet langer bewaren? Wat over de termijn is, wordt dan de volgende ochtend gewist.')">
+      <button type="submit" class="btn btn-small">Beëindigen</button>
+    </form>
+  </div>
+  {% endfor %}
+  <form method="post" action="{{ url_for('admin.verwijdering_keep') }}">
+    <div class="field-row">
+      <select name="kind" aria-label="Soort">
+        {% for value, label in kinds.items() %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+      <input type="number" name="object_id" min="1" required placeholder="Nummer" aria-label="Nummer">
+      <input type="text" name="reason" placeholder="Reden (bij langer bewaren)" aria-label="Reden" style="flex:1">
+      <input type="date" name="review_on" aria-label="Controledatum">
+      <button type="submit" name="action" value="bewaren" class="btn btn-small">Langer bewaren</button>
+      <button type="submit" name="action" value="wissen" class="btn btn-small"
+              onclick="return confirm('Nu definitief wissen? Dit kan niet ongedaan worden gemaakt.')">Nu wissen</button>
+    </div>
+  </form>
+</section>
+
 {% endblock %}
