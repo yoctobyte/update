@@ -13,6 +13,10 @@
 The code check knows "Voornaam X." and "X.Y.". A full name in the source is caught by the
 model only, so the removal form stays necessary.
 
+Texts from before these rules (25 December 2026) are rewritten at night by the
+`privacy_cleanup` job, newest first. `flask privacy-cleanup --limit 0` counts what is left;
+the replaced texts are in `data/<town>/privacy-cleanup.jsonl`.
+
 ## When a request comes in
 
 1. Take the article down first when the person is a private individual; decide afterwards.

@@ -23,20 +23,24 @@ _STARTERS = ("Hij Zij Ze Het De Een Volgens Deze Dit Dat Die Ook Maar Toen Tijde
              "Wie Toch Beide Twee Drie Hierdoor Daarbij Daardoor Daarom Vandaag Sinds Uit Tegen Of Als Onder Binnen "
              "Rechtbank Rechters Slachtoffer Slachtoffers Verdachte Verdachten Advocaat Agenten Familie Nabestaanden "
              "Van Aan Om Over Tot En Hoewel Ondanks Terwijl Wanneer Waar Meer Nog Inmiddels Uiteindelijk Later").split()
-_NOT_SURNAME = rf"(?!\s?(?!(?:{'|'.join(_STARTERS)})\b)[A-Z][a-zà-ÿ]+)(?![A-Z])"
+_NOT_SURNAME = rf"(?!\s?(?!(?:{'|'.join(_STARTERS)})\b)[A-Z][a-zà-ÿ]+)(?! (?:(?:van|de|den|der|ten|ter) )+[A-Z])(?![A-Z])"
 _PREFIX = r"(?:(?:van|de|den|der|el|al|ten|ter) )*"
 _NAME_INITIAL = re.compile(rf"\b([A-Z][a-zà-ÿ]+(?:-[A-Z]?[a-zà-ÿ]+)?) ({_PREFIX}[A-Z])\.{_NOT_SURNAME}")
 _INITIALS = re.compile(rf"(?<![\w.])([A-Z]\. ?{_PREFIX}[A-Z])\.{_NOT_SURNAME}")
 _NOT_A_NAME = {"Vitamine", "Plan", "Hepatitis", "Influenza", "Groep", "Serie", "Type", "Categorie", "Klasse", "Blok",
                "Route", "Optie", "Variant", "Team", "Fase", "Artikel", "Box", "Poule", "Vak", "Gebouw", "Lijst"} | set(_STARTERS)
+_STAGE_NAMES = {("Ali", "B")}  # known to everyone by exactly this name
 _ABBREVIATIONS = {"B.V", "N.V", "V.S", "V.N", "D.C", "L.A", "T.V", "O.M", "P.C", "A.D"}
 # Common words of a verdict; without any of them in the source, "veroordeeld" is invented.
-_VERDICT = re.compile(r"veroorde|vonnis|schuldig|opgelegd|\blegt\b|\blegde\b|gestraft|uitgesproken|celstraf voor|jaar cel voor", re.I)
+_VERDICT = re.compile(r"veroorde|vonnis|schuldig|opgelegd|\blegt\b|\blegde\b|gestraft|uitgesproken|celstraf voor|(?:jaar|maanden) cel voor|"
+                      r"\b(?:krijgt|kreeg|krijgen|kregen)\b[^.]{0,50}\b(?:cel|celstraf|straf|taakstraf|jaar|maanden|tbs)\b|"
+                      r"\bmoet(?:en)?\b[^.]{0,50}\bcel in\b", re.I)
 
 
 def _court_names(text: str) -> list[tuple[str, str]]:
     """(notation, first name) for every "Danny C."; first name is '' for "D.C."."""
-    found = [(m.group(0), m.group(1)) for m in _NAME_INITIAL.finditer(text) if m.group(1) not in _NOT_A_NAME]
+    found = [(m.group(0), m.group(1)) for m in _NAME_INITIAL.finditer(text) if m.group(1) not in _NOT_A_NAME
+             and (m.group(1), m.group(2)) not in _STAGE_NAMES]
     return found + [(m.group(0), "") for m in _INITIALS.finditer(text)
                     if m.group(1).replace(" ", "") not in _ABBREVIATIONS]
 
@@ -57,6 +61,7 @@ def problems(source: str, draft: str) -> list[str]:
             continue  # an ordinary word: a subheading glued to "K. was bang"
         if re.search(rf"(?<!\w){re.escape(first)}s?(?!\w)", draft):
             found.append(f'voornaam: "{first}"')
-    if re.search(r"\bveroordeel", draft, re.I) and not _VERDICT.search(source):
+    # Not "veroordeelt de aanval" (condemns).
+    if re.search(r"\bveroordeeld(e|en)?\b(?= (?:tot|voor|wegens|om|na|man|vrouw)\b)", draft, re.I) and not _VERDICT.search(source):
         found.append('"veroordeeld", maar de bron meldt geen uitspraak')
     return list(dict.fromkeys(found))

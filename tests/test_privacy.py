@@ -17,7 +17,8 @@ class Rules(unittest.TestCase):
 
     def test_ordinary_text_is_left_alone(self):
         for text in ("George W. Bush sprak", "J.K. Rowling schreef", "een tekort aan Vitamine C. Hij", "de N.V. Nederlandse Spoorwegen",
-                     "een 23-jarige man uit Dorpstad", "Groep B. De loting", "Bakkerij Jansen B.V. is failliet", "burgemeester Jansen"):
+                     "een 23-jarige man uit Dorpstad", "Groep B. De loting", "Bakkerij Jansen B.V. is failliet",
+                     "de chauffeur van Peter R. de Vries", "rapper Ali B. in hoger beroep", "burgemeester Jansen"):
             self.assertEqual(privacy.problems("", text), [], text)
 
     def test_first_name_from_the_source_is_found_on_its_own(self):
@@ -28,6 +29,14 @@ class Rules(unittest.TestCase):
     def test_conviction_needs_a_verdict_in_the_source(self):
         self.assertTrue(privacy.problems(TRIAL, "Man veroordeeld voor brand"))
         self.assertEqual(privacy.problems("De rechter heeft hem veroordeeld", "Man veroordeeld voor brand"), [])
+
+    def test_other_words_for_a_verdict(self):
+        for source in ("Man krijgt acht jaar celstraf na inbraak", "Hij moet 30 maanden de cel in"):
+            self.assertEqual(privacy.problems(source, "Man veroordeeld voor inbraak"), [], source)
+
+    def test_condemning_is_not_a_conviction(self):
+        for text in ("Minister veroordeelt aanval op agenten", "De burgemeester heeft het geweld veroordeeld"):
+            self.assertEqual(privacy.problems(TRIAL, text), [], text)
 
     def test_sensitive(self):
         self.assertTrue(privacy.is_sensitive(TRIAL))

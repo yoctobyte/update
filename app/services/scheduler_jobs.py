@@ -176,6 +176,7 @@ def register_jobs(scheduler, app) -> None:
     from .watcher import fetch_all_watched
     from .frontpage import evaluate_pending, update_frontpage
     from .editorial import classify_pending as classify_edition
+    from .cleanup import rewrite_old_texts
 
     # Pre-warm the embedding model in a background thread so it's ready before
     # the first embed_pending job fires — avoids loading during interpreter shutdown.
@@ -191,6 +192,12 @@ def register_jobs(scheduler, app) -> None:
         id="classify_edition", func=_wrap("classify_edition", classify_edition), args=[app],
         trigger="interval", minutes=2, next_run_time=now + timedelta(minutes=2),
         misfire_grace_time=STARTUP_GRACE, replace_existing=True,
+    )
+
+    # Old crime texts from before the privacy rules; does nothing once they are all done.
+    scheduler.add_job(
+        id="privacy_cleanup", func=_wrap("privacy_cleanup", rewrite_old_texts), args=[app],
+        trigger="cron", hour=1, minute=10, misfire_grace_time=3600, replace_existing=True,
     )
 
     scheduler.add_job(

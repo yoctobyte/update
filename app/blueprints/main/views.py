@@ -459,6 +459,11 @@ def article_detail(article_id, slug):
             sources_by_url=sources_by_url,
         ), 202
 
+    canonical = slugify(article.title or "")
+    if slug != canonical:
+        # Rewritten headline: send old links (and Google) to the address without the old one.
+        return redirect(url_for("main.article_detail", article_id=article.id, slug=canonical), 301)
+
     # Other fetched copies of the same URL (from different sources)
     same_url_others = Article.query.filter(
         Article.url == article.url,

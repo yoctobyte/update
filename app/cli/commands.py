@@ -154,6 +154,16 @@ def register_commands(app: Flask) -> None:
         db.session.commit()
         click.echo(f"Took down {len(articles)} article(s).")
 
+    @app.cli.command("privacy-cleanup")
+    @click.option("--limit", default=5, type=click.IntRange(0, 3000), help="0 = only count")
+    def privacy_cleanup(limit):
+        """Rewrite old crime texts that break the privacy rules (the scheduler does this at night)."""
+        from ..services import cleanup
+        if limit == 0:
+            click.echo(f"{len(cleanup.article_ids())} articles, {len(cleanup.story_ids())} stories to do.")
+            return
+        click.echo(cleanup.rewrite_old_texts(app, limit=limit, until_hour=None))
+
     @app.cli.command("reset-articles")
     def reset_articles():
         """Delete all articles, stories, and merge logs so they are re-fetched and re-summarized."""
