@@ -4,7 +4,8 @@ import re
 
 RULES = """Regels voor berichten over misdrijven, politie en rechtszaken:
 - Noem GEEN namen, voornamen of initialen van verdachten, veroordeelden, slachtoffers, getuigen of hun familie, ook niet als de bron dat wel doet. Schrijf dus nooit "Voornaam X." of "X.Y.", maar bijvoorbeeld "een 35-jarige man uit Utrecht" of "de verdachte".
-- Uitzonderingen: algemeen bekende publieke personen (zoals politici, topsporters en bekende artiesten) mogen wel genoemd worden, en mensen van wie de politie zelf de naam verspreidt omdat ze gezocht of vermist worden.
+- Algemeen bekende personen noem je juist WEL bij naam, ook als verdachte, veroordeelde of slachtoffer: (oud-)politici en bestuurders, topsporters, artiesten, tv-persoonlijkheden, bekende ondernemers en criminelen die landelijk bekend zijn. Maak van hen geen "een ondernemer" of "een oud-wethouder". Nederlandse media korten de achternaam van een onbekende verdachte af; staat een verdachte met volledige naam in de bron, dan is dat een aanwijzing (geen bewijs) dat die bekend is.
+- Slachtoffers, getuigen en familie die alleen door dit nieuws bekend zijn, noem je niet, ook niet als de bron hun volledige naam geeft. Mensen van wie de politie zelf de naam verspreidt omdat ze gezocht of vermist worden, mag je noemen.
 - Laat gezondheid, beperking, afkomst en geloof van deze mensen weg, tenzij het bericht zonder dat niet te begrijpen is.
 - Volg de bron precies: terechtstaan is geen veroordeling, een eis is geen straf, een aanhouding is geen schuld. Schrijf alleen "veroordeeld" als de bron een uitspraak van de rechter meldt.
 - Schrijf eerdere feiten niet aan de verdachte toe als de bron dat niet doet."""

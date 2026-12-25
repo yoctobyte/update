@@ -3,8 +3,8 @@
 ## Before publication (automatic)
 
 - `app/services/privacy.py` holds the editorial rules: no names or initials of suspects,
-  convicts, victims, witnesses or relatives; public figures in their public role and people
-  the police name themselves are the exception; no verdict that the source does not report.
+  convicts, victims, witnesses or relatives; people who are generally known are named, and so
+  are people whose name the police publish; no verdict that the source does not report.
 - Every text about a crime or court case gets a second review by the writing model, then a
   code check. On a problem or doubt a stronger model (`LLM_REVIEW_MODEL`) takes over. A text that still breaks the rules is not published. After five attempts the
   article is dropped (`skip_extraction`); look for "held back" in the scheduler log.
