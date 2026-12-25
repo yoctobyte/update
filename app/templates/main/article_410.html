@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Artikel verwijderd{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>Artikel verwijderd</h1>
+  <p class="search-meta">Dit artikel is niet meer beschikbaar.</p>
+  <p><a href="{{ url_for('main.index') }}">← Nieuws</a></p>
+</div>
+{% endblock %}

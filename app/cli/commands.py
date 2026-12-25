@@ -124,6 +124,36 @@ def register_commands(app: Flask) -> None:
                     break
             click.echo(f"Tagged {total} articles.")
 
+    @app.cli.command("takedown")
+    @click.argument("article_ids", nargs=-1, type=int)
+    @click.option("--block-url", multiple=True, help="Part of a URL that must never come back")
+    @click.option("--block-words", multiple=True, help="Words that together must never appear in an article")
+    @click.option("--reason", required=True, help="Short reason, without personal data")
+    @click.option("--apply", "do_apply", is_flag=True, help="Without this only shows what would happen")
+    def takedown(article_ids, block_url, block_words, reason, do_apply):
+        """Take articles down for good and block them from coming back."""
+        from ..extensions import db
+        from ..models import Article
+        from ..services.takedown import add_rule, is_blocked, take_down
+        for pattern in block_url:
+            add_rule("url", pattern, reason)
+        for pattern in block_words:
+            add_rule("words", pattern, reason)
+        db.session.flush()
+        articles = [db.get_or_404(Article, i) for i in article_ids]
+        for article in articles:
+            click.echo(f"{article.id} {article.title} | {article.url}")
+            if not is_blocked(article):
+                raise click.ClickException(f"no rule matches article {article.id}: add --block-url")
+        if not do_apply:
+            db.session.rollback()
+            click.echo("Dry run, nothing changed (use --apply).")
+            return
+        for article in articles:
+            take_down(article)
+        db.session.commit()
+        click.echo(f"Took down {len(articles)} article(s).")
+
     @app.cli.command("reset-articles")
     def reset_articles():
         """Delete all articles, stories, and merge logs so they are re-fetched and re-summarized."""

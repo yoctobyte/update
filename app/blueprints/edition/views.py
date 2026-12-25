@@ -9,6 +9,7 @@ from sqlalchemy.orm import joinedload, selectinload
 from . import bp
 from ...models import Article, EditionTopic
 from ...services.editorial import RUBRICS, RUBRIC_NAMES, AREAS, recent_articles, balanced_frontpage, active_topics
+from ...services.takedown import is_blocked
 from ..main.views import slugify
 
 MONTHS = ('januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december')
@@ -124,6 +125,8 @@ def topic(slug):
 def article(article_id, slug):
     article = (Article.query.options(joinedload(Article.source), selectinload(Article.edition_categories), selectinload(Article.edition_topics))
                .filter(Article.id == article_id, Article.summary.isnot(None)).first_or_404())
+    if is_blocked(article):
+        return render_template("main/article_410.html"), 410
     # Source links and every internal story link retain the new edition shell.
     categories = [c.category for c in article.edition_categories]
     related = recent_articles(category=categories[0] if categories else None, limit=48)

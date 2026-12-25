@@ -17,6 +17,7 @@ from .news_lane import NewsLaneItem, LANE_TODAY, LANE_WEEK
 from .settings import SiteSetting
 from .redactional_post import RedactionalPost
 from .removal_request import RemovalRequest
+from .takedown import TakedownRule
 
 __all__ = [
     "article_topics", "article_stories", "story_topics", "event_topics", "event_articles",
@@ -25,5 +26,5 @@ __all__ = [
     "Topic", "Source", "ExtractionRule", "Article", "Story", "StoryMergeLog", "Event",
     "RedactieEvent", "Opinion", "ContactMessage", "WatchedURL", "SuggestedTopic",
     "FrontpageItem", "NewsLaneItem", "LANE_TODAY", "LANE_WEEK",
-    "SiteSetting", "RedactionalPost", "RemovalRequest",
+    "SiteSetting", "RedactionalPost", "RemovalRequest", "TakedownRule",
 ]

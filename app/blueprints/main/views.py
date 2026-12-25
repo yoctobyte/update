@@ -6,6 +6,7 @@ from . import bp
 from ...models import Article, Story, Event, RedactieEvent, Topic, Opinion, ContactMessage, Source, RedactionalPost
 from ...extensions import db, limiter
 from ...config import Config
+from ...services.takedown import is_blocked
 
 
 def slugify(text: str) -> str:
@@ -419,6 +420,8 @@ def week():
 @bp.route("/nieuws/<int:article_id>")
 def article_detail_redirect(article_id):
     article = Article.query.filter_by(id=article_id).first_or_404()
+    if is_blocked(article):
+        return render_template("main/article_410.html"), 410
     return redirect(
         url_for("main.article_detail", article_id=article_id, slug=slugify(article.title or "")),
         301,
@@ -439,6 +442,8 @@ def article_detail(article_id, slug):
             results=results,
             sources_by_url=sources_by_url,
         ), 404
+    if is_blocked(article):
+        return render_template("main/article_410.html"), 410
     if article.summary is None:
         # Never embed at request time: use the stored embedding (KNN only).
         # No embedding yet → empty related block.

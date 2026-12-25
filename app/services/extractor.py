@@ -12,6 +12,7 @@ from ..models import Article, ExtractionRule, Source, Topic, SuggestedTopic
 from ..config import Config
 from .llm import (rewrite_article, suggest_topics, choose_writing_model,
                   last_call_unreachable, llm_reachable)
+from .takedown import is_blocked
 from .browser import get_html as _browser_get_html, read_cache as _read_cache
 
 logger = logging.getLogger(__name__)
@@ -29,6 +30,16 @@ def _give_back_attempt(article: Article) -> None:
     article.extract_attempts = max(0, (article.extract_attempts or 0) - 1)
     db.session.commit()
     raise LLMUnavailable(article.url)
+
+
+def _skip_blocked(article: Article) -> bool:
+    """A takedown rule matches: never summarise, so it never gets published."""
+    if not is_blocked(article):
+        return False
+    article.skip_extraction = True
+    db.session.commit()
+    logger.info("Article %d matches a takedown rule, not published", article.id)
+    return True
 
 
 # ── Public API ────────────────────────────────────────────────────────────────
@@ -50,6 +61,8 @@ def extract_article(article: Article) -> bool:
     _MAX_ATTEMPTS = 5
 
     source = article.source
+    if _skip_blocked(article):
+        return False
     writing_model = choose_writing_model()
     if writing_model and writing_model != article.summary_model:
         article.summary_model = writing_model
@@ -139,6 +152,8 @@ def extract_article(article: Article) -> bool:
         if text and len(text.strip()) > 50:
             article.extracted_text = text.strip()
             article.short_text = text.strip()[:300]
+            if _skip_blocked(article):
+                return False
             if _reuse_identical(article, source):
                 if rule.scope == "once":
                     rule.valid_until = db.func.now()

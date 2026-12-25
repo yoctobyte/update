@@ -11,6 +11,7 @@ from bs4 import BeautifulSoup
 from ..extensions import db
 from ..models import Source, Article, Event
 from ..config import Config
+from .takedown import matching_rule
 from .browser import get_html as _browser_get_html, render_with_playwright as _render_with_playwright
 
 
@@ -151,6 +152,9 @@ def _fetch_rss(source: Source) -> int:
             soup = BeautifulSoup(raw_content, "lxml")
             extracted_text = soup.get_text(separator=" ", strip=True) or None
 
+        if matching_rule(url, title, extracted_text):
+            continue
+
         # Store under RSS source (source-scoped hash)
         rss_hash = _url_hash(url, source.id)
         if not Article.query.filter_by(hash=rss_hash).first():
@@ -277,6 +281,11 @@ def _fetch_article_page(source: Source) -> int:
 
     if Article.query.filter_by(hash=url_hash).first():
         # Already stored this exact content version
+        source.last_content_hash = new_hash
+        db.session.commit()
+        return 0
+
+    if matching_rule(source.base_url, extracted_text):
         source.last_content_hash = new_hash
         db.session.commit()
         return 0
@@ -426,6 +435,8 @@ def _store_new_articles(
     for item in items:
         url_hash = _url_hash(item["url"], source.id)
         if Article.query.filter_by(hash=url_hash).first():
+            continue
+        if matching_rule(item["url"], item.get("title")):
             continue
         article = Article(
             source_id=source.id,
